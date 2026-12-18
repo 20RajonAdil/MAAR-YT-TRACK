@@ -1,24 +1,61 @@
-# MAAR YT TRACK
+# MAAR YT Track
 
-Create a knowledge file for a new project
+Open-source YouTube creator intelligence. MAAR YT Track connects to a creator's own channel and turns
+authorised YouTube data into explained insights: channel growth, video health, keyword opportunities,
+upload-time windows and prioritised recommendations.
 
-This project was built with [Lovable](https://lovable.dev).
+**Core principle:** the intelligence is *model-free*. There is no OpenAI/Anthropic/Gemini dependency and no
+paid AI token. Insights come from TypeScript, PostgreSQL, statistics, stored history and transparent
+rules, and every conclusion should show the data behind it (and separate confirmed facts from possible causes).
 
-## Build with Lovable
+## Status
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/4beb7b8f-e348-4653-be76-98e81538e8fa).
+Built in verified stages.
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+| Stage | Scope | State |
+|-------|-------|-------|
+| 1 | Auth (Google), database + RLS, app shell, settings | **Done** |
+| 2 | YouTube OAuth (extra scopes), encrypted server-side tokens, channel + video sync, disconnect | Planned |
+| 3 | Analytics snapshots, traffic sources, dashboard charts | Planned |
+| 4 | Intelligence engine: keywords, video analysis, upload times, anomaly detection, recommendations | Planned |
+| 5 | Model-free assistant, weekly reports, notifications, scheduled jobs | Planned |
 
-## Development
+Pages for unbuilt modules show an explicit "Planned for Stage N" state. No fake statistics are displayed.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Stack
+
+React 18 + TypeScript + Vite, Tailwind + shadcn/ui, TanStack Query, Recharts, Supabase (Auth, Postgres, Edge Functions),
+Vercel hosting, Google OAuth, YouTube Data API v3 and YouTube Analytics API.
+
+## Quick start
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+git clone https://github.com/20RajonAdil/MAAR-YT-TRACK.git
+cd MAAR-YT-TRACK
+npm install
+cp .env.example .env.local      # fill in your own Supabase URL + publishable key
+npm run dev                     # http://localhost:8080
 ```
+
+Full Supabase and Google Cloud setup: see [docs/SETUP.md](docs/SETUP.md).
+
+## Scripts
+
+`npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint`
+
+## Security model
+
+- Row Level Security is enabled on every table; users can only read their own rows.
+- Backend-written tables (channels, videos, analytics, ...) are read-only to users; writes use the service role in Edge Functions.
+- `youtube_oauth_tokens` has RLS on and **no** policies, so it is unreachable from the browser. Tokens are encrypted before storage (Stage 2).
+- Signing in with Google requests identity scopes only. YouTube access is a separate, revocable consent.
+- Only the publishable/anon key is used in the frontend. Never commit `.env*` files (see `.gitignore`).
+
+## Data honesty
+
+YouTube does not expose search-volume data via official APIs. MAAR YT Track will never invent it;
+estimates are labelled as estimates and API-provided figures are labelled as such.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

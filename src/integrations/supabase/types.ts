@@ -1,497 +1,102 @@
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[]
+// Hand-maintained types matching supabase/migrations. After running migrations you can
+// replace this file with generated types:  npx supabase gen types typescript --linked
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
-export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "17.2"
-  }
+type Table<Row, Required extends keyof Row = never> = {
+  Row: Row;
+  Insert: Partial<Row> & Pick<Row, Required>;
+  Update: Partial<Row>;
+  Relationships: [];
+};
+
+export type VideoType = 'short' | 'long' | 'live' | 'unknown';
+
+export type ProfileRow = {
+  id: string; email: string | null; display_name: string | null; avatar_url: string | null;
+  timezone: string; created_at: string; updated_at: string;
+}
+export type YoutubeChannelRow = {
+  id: string; user_id: string; yt_channel_id: string; title: string; description: string | null;
+  custom_url: string | null; thumbnail_url: string | null; country: string | null;
+  uploads_playlist_id: string | null; subscriber_count: number | null;
+  hidden_subscriber_count: boolean; view_count: number | null; video_count: number | null;
+  granted_scopes: string[]; analytics_authorized: boolean;
+  connection_status: 'active' | 'revoked' | 'error'; last_synced_at: string | null;
+  created_at: string; updated_at: string;
+}
+export type VideoRow = {
+  id: string; channel_id: string; user_id: string; yt_video_id: string; title: string;
+  description: string | null; tags: string[] | null; published_at: string | null;
+  duration_seconds: number | null; video_type: VideoType; thumbnail_url: string | null;
+  category_id: string | null; default_language: string | null; privacy_status: string | null;
+  view_count: number | null; like_count: number | null; comment_count: number | null;
+  creator_notes: string | null; stats_fetched_at: string | null; created_at: string; updated_at: string;
+}
+export type ChannelStatsSnapshotRow = {
+  id: string; channel_id: string; user_id: string; snapshot_date: string;
+  subscribers: number | null; views: number | null; videos: number | null; created_at: string;
+}
+export type AnalyticsSnapshotRow = {
+  id: string; channel_id: string; user_id: string; video_id: string | null;
+  period_start: string; period_end: string; dimension: string; metrics: Json; fetched_at: string;
+}
+export type TrafficSourceReportRow = {
+  id: string; channel_id: string; user_id: string; video_id: string | null;
+  period_start: string; period_end: string; source_type: string; views: number;
+  watch_time_minutes: number | null; fetched_at: string;
+}
+export type KeywordResearchRow = {
+  id: string; user_id: string; channel_id: string | null; video_id: string | null; seed: string;
+  results: Json; data_provenance: Json; created_at: string;
+}
+export type VideoAssessmentRow = {
+  id: string; user_id: string; channel_id: string; video_id: string; assessment_type: string;
+  score: number | null; severity: 'info' | 'low' | 'medium' | 'high' | null; findings: Json; created_at: string;
+}
+export type RecommendationRow = {
+  id: string; user_id: string; channel_id: string; video_id: string | null; kind: string;
+  title: string; rationale: string; evidence: Json; priority_score: number | null;
+  confidence: number | null; effort: 'low' | 'medium' | 'high' | null;
+  status: 'open' | 'accepted' | 'dismissed' | 'done'; outcome: Json | null;
+  evaluated_at: string | null; created_at: string; updated_at: string;
+}
+export type NotificationRow = {
+  id: string; user_id: string; channel_id: string | null; type: string;
+  severity: 'info' | 'opportunity' | 'warning'; title: string; body: string | null;
+  data: Json; read_at: string | null; created_at: string;
+}
+export type WeeklyReportRow = {
+  id: string; user_id: string; channel_id: string; period_start: string; period_end: string;
+  content: Json; created_at: string;
+}
+export type AssistantConversationRow = {
+  id: string; user_id: string; channel_id: string | null; title: string | null; created_at: string;
+}
+export type AssistantMessageRow = {
+  id: string; conversation_id: string; user_id: string; role: 'user' | 'assistant';
+  content: string; intent: string | null; data_refs: Json; created_at: string;
+}
+
+export interface Database {
   public: {
     Tables: {
-      app_settings: {
-        Row: {
-          key: string
-          updated_at: string
-          value: NonNullable<Json>
-        }
-        ComputedFields: never
-        Insert: {
-          key: string
-          updated_at?: string
-          value?: NonNullable<Json>
-        }
-        Update: {
-          key?: string
-          updated_at?: string
-          value?: NonNullable<Json>
-        }
-        Relationships: []
-      }
-      approval_steps: {
-        Row: {
-          approver_type: Database["public"]["Enums"]["approver_type"]
-          created_at: string
-          id: string
-          request_type_id: string
-          step_order: number
-        }
-        ComputedFields: never
-        Insert: {
-          approver_type: Database["public"]["Enums"]["approver_type"]
-          created_at?: string
-          id?: string
-          request_type_id: string
-          step_order: number
-        }
-        Update: {
-          approver_type?: Database["public"]["Enums"]["approver_type"]
-          created_at?: string
-          id?: string
-          request_type_id?: string
-          step_order?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "approval_steps_request_type_id_fkey"
-            columns: ["request_type_id"]
-            isOneToOne: false
-            referencedRelation: "request_types"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      profiles: {
-        Row: {
-          created_at: string
-          custom_fields: Json | null
-          email: string
-          first_name: string | null
-          id: string
-          last_name: string | null
-          manager_id: string | null
-          status: string
-          updated_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          custom_fields?: Json | null
-          email: string
-          first_name?: string | null
-          id?: string
-          last_name?: string | null
-          manager_id?: string | null
-          status?: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          custom_fields?: Json | null
-          email?: string
-          first_name?: string | null
-          id?: string
-          last_name?: string | null
-          manager_id?: string | null
-          status?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "profiles_manager_id_fkey"
-            columns: ["manager_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      request_activity_log: {
-        Row: {
-          action: string
-          actor_id: string | null
-          created_at: string
-          details: Json | null
-          id: string
-          request_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          action: string
-          actor_id?: string | null
-          created_at?: string
-          details?: Json | null
-          id?: string
-          request_id: string
-        }
-        Update: {
-          action?: string
-          actor_id?: string | null
-          created_at?: string
-          details?: Json | null
-          id?: string
-          request_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "request_activity_log_actor_id_fkey"
-            columns: ["actor_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "request_activity_log_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "requests"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      request_approvals: {
-        Row: {
-          action: Database["public"]["Enums"]["approval_action"]
-          approver_id: string
-          comment: string | null
-          created_at: string
-          id: string
-          request_id: string
-          step_order: number
-        }
-        ComputedFields: never
-        Insert: {
-          action: Database["public"]["Enums"]["approval_action"]
-          approver_id: string
-          comment?: string | null
-          created_at?: string
-          id?: string
-          request_id: string
-          step_order: number
-        }
-        Update: {
-          action?: Database["public"]["Enums"]["approval_action"]
-          approver_id?: string
-          comment?: string | null
-          created_at?: string
-          id?: string
-          request_id?: string
-          step_order?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "request_approvals_approver_id_fkey"
-            columns: ["approver_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "request_approvals_request_id_fkey"
-            columns: ["request_id"]
-            isOneToOne: false
-            referencedRelation: "requests"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      request_types: {
-        Row: {
-          category: string | null
-          created_at: string
-          description: string | null
-          form_schema: Json | null
-          id: string
-          is_active: boolean
-          name: string
-          requires_dates: boolean
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          category?: string | null
-          created_at?: string
-          description?: string | null
-          form_schema?: Json | null
-          id?: string
-          is_active?: boolean
-          name: string
-          requires_dates?: boolean
-          updated_at?: string
-        }
-        Update: {
-          category?: string | null
-          created_at?: string
-          description?: string | null
-          form_schema?: Json | null
-          id?: string
-          is_active?: boolean
-          name?: string
-          requires_dates?: boolean
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      requests: {
-        Row: {
-          created_at: string
-          current_step: number
-          description: string | null
-          end_date: string | null
-          form_data: Json | null
-          id: string
-          request_type_id: string
-          start_date: string | null
-          status: Database["public"]["Enums"]["request_status"]
-          submitter_id: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          current_step?: number
-          description?: string | null
-          end_date?: string | null
-          form_data?: Json | null
-          id?: string
-          request_type_id: string
-          start_date?: string | null
-          status?: Database["public"]["Enums"]["request_status"]
-          submitter_id: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          current_step?: number
-          description?: string | null
-          end_date?: string | null
-          form_data?: Json | null
-          id?: string
-          request_type_id?: string
-          start_date?: string | null
-          status?: Database["public"]["Enums"]["request_status"]
-          submitter_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "requests_request_type_id_fkey"
-            columns: ["request_type_id"]
-            isOneToOne: false
-            referencedRelation: "request_types"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "requests_submitter_id_fkey"
-            columns: ["submitter_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      user_roles: {
-        Row: {
-          created_at: string
-          id: string
-          role: Database["public"]["Enums"]["app_role"]
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          id?: string
-          role?: Database["public"]["Enums"]["app_role"]
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          role?: Database["public"]["Enums"]["app_role"]
-          user_id?: string
-        }
-        Relationships: []
-      }
-    }
-    Views: {
-      [_ in never]: never
-    }
-    Functions: {
-      get_manager_profile_id: { Args: { _user_id: string }; Returns: string }
-      get_user_role: {
-        Args: { _user_id: string }
-        Returns: Database["public"]["Enums"]["app_role"]
-      }
-      has_role: {
-        Args: {
-          _role: Database["public"]["Enums"]["app_role"]
-          _user_id: string
-        }
-        Returns: boolean
-      }
-      is_manager_of: {
-        Args: { _employee_user_id: string; _manager_user_id: string }
-        Returns: boolean
-      }
-      seed_demo_data: { Args: { admin_user_id: string }; Returns: undefined }
-    }
-    Enums: {
-      app_role: "admin" | "manager" | "employee"
-      approval_action: "approved" | "rejected" | "change_requested"
-      approver_type: "manager" | "admin"
-      request_status:
-        | "draft"
-        | "submitted"
-        | "in_review"
-        | "approved"
-        | "rejected"
-        | "change_requested"
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
+      profiles: Table<ProfileRow, 'id'>;
+      youtube_channels: Table<YoutubeChannelRow, 'user_id' | 'yt_channel_id' | 'title'>;
+      videos: Table<VideoRow, 'channel_id' | 'user_id' | 'yt_video_id' | 'title'>;
+      channel_stats_snapshots: Table<ChannelStatsSnapshotRow, 'channel_id' | 'user_id' | 'snapshot_date'>;
+      analytics_snapshots: Table<AnalyticsSnapshotRow, 'channel_id' | 'user_id' | 'period_start' | 'period_end' | 'metrics'>;
+      traffic_source_reports: Table<TrafficSourceReportRow, 'channel_id' | 'user_id' | 'period_start' | 'period_end' | 'source_type'>;
+      keyword_research: Table<KeywordResearchRow, 'user_id' | 'seed'>;
+      video_assessments: Table<VideoAssessmentRow, 'user_id' | 'channel_id' | 'video_id' | 'assessment_type'>;
+      recommendations: Table<RecommendationRow, 'user_id' | 'channel_id' | 'kind' | 'title' | 'rationale'>;
+      notifications: Table<NotificationRow, 'user_id' | 'type' | 'title'>;
+      weekly_reports: Table<WeeklyReportRow, 'user_id' | 'channel_id' | 'period_start' | 'period_end' | 'content'>;
+      assistant_conversations: Table<AssistantConversationRow, 'user_id'>;
+      assistant_messages: Table<AssistantMessageRow, 'conversation_id' | 'user_id' | 'role' | 'content'>;
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
 }
-
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
-
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
-
-export type Tables<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
-      Row: infer R
-    }
-    ? R
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R
-      }
-      ? R
-      : never
-    : never
-
-export type TablesInsert<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I
-    }
-    ? I
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I
-      }
-      ? I
-      : never
-    : never
-
-export type TablesUpdate<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U
-    }
-    ? U
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U
-      }
-      ? U
-      : never
-    : never
-
-export type Enums<
-  DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
-  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never
-
-export type CompositeTypes<
-  PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
-
-export const Constants = {
-  public: {
-    Enums: {
-      app_role: ["admin", "manager", "employee"],
-      approval_action: ["approved", "rejected", "change_requested"],
-      approver_type: ["manager", "admin"],
-      request_status: [
-        "draft",
-        "submitted",
-        "in_review",
-        "approved",
-        "rejected",
-        "change_requested",
-      ],
-    },
-  },
-} as const
