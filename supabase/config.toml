@@ -1,1 +1,2 @@
-project_id = "imsyiwdpeilckiwwfhnn"
+# Supabase CLI config. Replace with your own project ref (or run `supabase link`).
+project_id = "YOUR_SUPABASE_PROJECT_REF"

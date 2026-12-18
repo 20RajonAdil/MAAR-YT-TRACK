@@ -1,250 +1,61 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '@/hooks/useAuth';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { Activity } from 'lucide-react';
 import { toast } from 'sonner';
-import { z } from 'zod';
-import { ClipboardCheck } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { isSupabaseConfigured } from '@/integrations/supabase/client';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
-const emailSchema = z
-  .string()
-  .trim()
-  .min(1, 'Email is required')
-  .max(254, 'Email must be less than 254 characters')
-  .email('Please enter a valid email address');
-const passwordSchema = z
-  .string()
-  .min(6, 'Password must be at least 6 characters')
-  .max(72, 'Password must be less than 72 characters');
-const nameSchema = z
-  .string()
-  .trim()
-  .max(50, 'Must be less than 50 characters')
-  .optional();
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 48 48" className="h-4 w-4" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.5-4.1 7-10.2 7-17.6z" />
+      <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z" />
+    </svg>
+  );
+}
 
 export default function Auth() {
-  const navigate = useNavigate();
-  const { signIn, signUp, user } = useAuth();
-  const [isLoading, setIsLoading] = useState(false);
+  const { user, isLoading, signInWithGoogle } = useAuth();
+  const [busy, setBusy] = useState(false);
 
-  // Login form state
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
+  if (!isLoading && user) return <Navigate to="/dashboard" replace />;
 
-  // Signup form state
-  const [signupEmail, setSignupEmail] = useState('');
-  const [signupPassword, setSignupPassword] = useState('');
-  const [signupFirstName, setSignupFirstName] = useState('');
-  const [signupLastName, setSignupLastName] = useState('');
-
-  // Redirect if already logged in (after render, in effect)
-  useEffect(() => {
-    if (user) navigate('/dashboard', { replace: true });
-  }, [user, navigate]);
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-
-    try {
-      emailSchema.parse(loginEmail);
-      passwordSchema.parse(loginPassword);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        toast.error('Validation Error', {
-          description: error.errors[0].message,
-        });
-      }
-      setIsLoading(false);
-      return;
-    }
-
-    const { error } = await signIn(loginEmail, loginPassword);
-
+  const handleGoogle = async () => {
+    setBusy(true);
+    const { error } = await signInWithGoogle();
     if (error) {
-      toast.error('Login Failed', {
-        description: error.message === 'Invalid login credentials' 
-          ? 'Invalid email or password. Please try again.'
-          : error.message,
-      });
-    } else {
-      toast.success('Welcome back!', {
-        description: 'You have successfully logged in.',
-      });
-      navigate('/dashboard');
+      toast.error(error.message);
+      setBusy(false);
     }
-
-    setIsLoading(false);
-  };
-
-  const handleSignup = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-
-    try {
-      emailSchema.parse(signupEmail);
-      passwordSchema.parse(signupPassword);
-      nameSchema.parse(signupFirstName);
-      nameSchema.parse(signupLastName);
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        toast.error('Validation Error', {
-          description: error.errors[0].message,
-        });
-      }
-      setIsLoading(false);
-      return;
-    }
-
-    const { error } = await signUp(
-      signupEmail.trim(),
-      signupPassword,
-      signupFirstName.trim(),
-      signupLastName.trim(),
-    );
-
-    if (error) {
-      let message = error.message;
-      if (error.message.includes('already registered')) {
-        message = 'This email is already registered. Please log in instead.';
-      }
-      toast.error('Signup Failed', {
-        description: message,
-      });
-    } else {
-      toast.success('Account Created', {
-        description:
-          'Your account has been created. If email confirmation is enabled, check your inbox before signing in.',
-      });
-      // Navigation happens automatically via the user effect once a session exists.
-    }
-
-    setIsLoading(false);
   };
 
   return (
     <div className="dark min-h-screen flex items-center justify-center bg-background bg-dot-pattern p-4">
-      <div className="w-full max-w-md space-y-6 animate-fade-up opacity-0 [animation-fill-mode:forwards]">
-        <Card className="border-border bg-card">
-          <CardHeader className="space-y-2 text-center">
-            <div className="flex justify-center mb-2">
-              <div className="p-3 rounded-none bg-primary/10">
-                <ClipboardCheck className="h-8 w-8 text-primary" />
-              </div>
-            </div>
-            <CardTitle className="text-2xl font-semibold text-foreground">Request & Approval Tracker</CardTitle>
-            <CardDescription>
-              Internal workflow management system
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="login" className="w-full">
-              <TabsList className="grid w-full grid-cols-2 mb-6 bg-muted">
-                <TabsTrigger value="login" className="data-[state=active]:bg-card">Login</TabsTrigger>
-                <TabsTrigger value="signup" className="data-[state=active]:bg-card">Sign Up</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="login">
-                <form onSubmit={handleLogin} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="login-email" className="text-foreground">Email</Label>
-                    <Input
-                      id="login-email"
-                      type="email"
-                      placeholder="you@company.com"
-                      value={loginEmail}
-                      onChange={(e) => setLoginEmail(e.target.value)}
-                      required
-                      disabled={isLoading}
-                      className="bg-input border-border"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="login-password" className="text-foreground">Password</Label>
-                    <Input
-                      id="login-password"
-                      type="password"
-                      placeholder="••••••••"
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      required
-                      disabled={isLoading}
-                      className="bg-input border-border"
-                    />
-                  </div>
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? 'Signing in...' : 'Sign In'}
-                  </Button>
-                </form>
-              </TabsContent>
-
-              <TabsContent value="signup">
-                <form onSubmit={handleSignup} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-firstname" className="text-foreground">First Name</Label>
-                      <Input
-                        id="signup-firstname"
-                        type="text"
-                        placeholder="John"
-                        value={signupFirstName}
-                        onChange={(e) => setSignupFirstName(e.target.value)}
-                        disabled={isLoading}
-                        className="bg-input border-border"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="signup-lastname" className="text-foreground">Last Name</Label>
-                      <Input
-                        id="signup-lastname"
-                        type="text"
-                        placeholder="Doe"
-                        value={signupLastName}
-                        onChange={(e) => setSignupLastName(e.target.value)}
-                        disabled={isLoading}
-                        className="bg-input border-border"
-                      />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-email" className="text-foreground">Email</Label>
-                    <Input
-                      id="signup-email"
-                      type="email"
-                      placeholder="you@company.com"
-                      value={signupEmail}
-                      onChange={(e) => setSignupEmail(e.target.value)}
-                      required
-                      disabled={isLoading}
-                      className="bg-input border-border"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="signup-password" className="text-foreground">Password</Label>
-                    <Input
-                      id="signup-password"
-                      type="password"
-                      placeholder="••••••••"
-                      value={signupPassword}
-                      onChange={(e) => setSignupPassword(e.target.value)}
-                      required
-                      disabled={isLoading}
-                      className="bg-input border-border"
-                    />
-                  </div>
-                  <Button type="submit" className="w-full" disabled={isLoading}>
-                    {isLoading ? 'Creating account...' : 'Create Account'}
-                  </Button>
-                </form>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
+      <Card className="w-full max-w-md">
+        <CardHeader className="text-center">
+          <div className="mx-auto mb-2 p-2 rounded-lg bg-primary/10 w-fit"><Activity className="h-7 w-7 text-primary" /></div>
+          <CardTitle className="text-2xl">MAAR YT Track</CardTitle>
+          <CardDescription>Understand your channel. Find your next opportunity.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {!isSupabaseConfigured && (
+            <p className="text-sm text-destructive border border-destructive/40 p-3" role="alert">
+              Supabase is not configured. Copy <code>.env.example</code> to <code>.env.local</code> and set your project URL and key.
+            </p>
+          )}
+          <Button className="w-full gap-2" size="lg" onClick={() => void handleGoogle()} disabled={busy || !isSupabaseConfigured}>
+            <GoogleIcon />{busy ? 'Redirecting…' : 'Continue with Google'}
+          </Button>
+          <p className="text-xs text-muted-foreground text-center">
+            Signing in only shares your name, email and avatar. Access to your YouTube data is a separate permission
+            you choose to grant later and can revoke at any time.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -1,216 +1,76 @@
-import { useMemo, useState, useEffect } from 'react';
-import { useAuth } from '@/hooks/useAuth';
-import { useDemoScenario } from '@/hooks/useDemoScenario';
+import { Eye, Users, Video as VideoIcon, Clock } from 'lucide-react';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { MetricCard } from '@/components/dashboard/MetricCard';
-import { TimeRangeSelector } from '@/components/dashboard/TimeRangeSelector';
-import { DashboardFilters } from '@/components/dashboard/DashboardFilters';
-import { RequestVolumeChart } from '@/components/dashboard/RequestVolumeChart';
-import { StatusDistributionChart } from '@/components/dashboard/StatusDistributionChart';
-import { RequestsByTypeChart } from '@/components/dashboard/RequestsByTypeChart';
-import { NewRequestSheet } from '@/components/requests/NewRequestSheet';
-import { useDemoBanner } from '@/components/dashboard/DemoBanner';
-import { FileText, Clock, CheckCircle, XCircle, Plus } from 'lucide-react';
-import { 
-  getScenarioRequestsInRange,
-  getScenarioRequestMetrics,
-  getScenarioStatusDistribution,
-  getScenarioRequestsByType,
-  getScenarioRequestVolume,
-  timeRangeToDays,
-  getTimeRangeLabel,
-} from '@/lib/mockData';
+import { ConnectYouTubeCard } from '@/components/shared/ConnectYouTubeCard';
+import { EmptyState } from '@/components/shared/EmptyState';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useChannels, useStatsHistory } from '@/hooks/useChannels';
+import { formatCount, formatDateTime } from '@/lib/format';
+import { TrendingUp } from 'lucide-react';
+
+function Metric({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Eye }) {
+  return (
+    <Card>
+      <CardContent className="p-5 flex items-center justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">{label}</p>
+          <p className="text-2xl font-semibold text-foreground mt-1">{value}</p>
+        </div>
+        <Icon className="h-5 w-5 text-muted-foreground" />
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Dashboard() {
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const { profile } = useAuth();
-  const { scenario } = useDemoScenario();
-  const displayName = profile?.first_name ? profile.first_name : 'there';
+  const { data: channels, isLoading, error } = useChannels();
+  const channel = channels?.[0];
+  const { data: history } = useStatsHistory(channel?.id);
 
-  // Filter state
-  const [timeRange, setTimeRange] = useState<string>('7d');
-  const [selectedType, setSelectedType] = useState<string>('all');
-  const [selectedStatus, setSelectedStatus] = useState<string>('all');
-
-  // Reset type filter when scenario changes (since types differ per scenario)
-  useEffect(() => {
-    setSelectedType('all');
-  }, [scenario]);
-
-  // Show demo banner on mount
-  useDemoBanner();
-
-  // Filter requests based on all three filters using scenario-aware data
-  const filteredRequests = useMemo(() => {
-    const days = timeRangeToDays(timeRange);
-    let requests = getScenarioRequestsInRange(scenario, days);
-    
-    if (selectedType !== 'all') {
-      requests = requests.filter(r => r.type_name === selectedType);
-    }
-    
-    if (selectedStatus !== 'all') {
-      requests = requests.filter(r => r.status === selectedStatus);
-    }
-    
-    return requests;
-  }, [scenario, timeRange, selectedType, selectedStatus]);
-
-  // Calculate metrics from filtered data
-  const metrics = useMemo(() => {
-    return getScenarioRequestMetrics(filteredRequests);
-  }, [filteredRequests]);
-
-  // Get chart data from filtered requests
-  const days = timeRangeToDays(timeRange);
-  const timeLabel = getTimeRangeLabel(timeRange);
-
-  const volumeData = useMemo(() => {
-    return getScenarioRequestVolume(filteredRequests, days);
-  }, [filteredRequests, days]);
-
-  const statusData = useMemo(() => {
-    return getScenarioStatusDistribution(filteredRequests);
-  }, [filteredRequests]);
-
-  const typeData = useMemo(() => {
-    return getScenarioRequestsByType(filteredRequests);
-  }, [filteredRequests]);
   return (
     <AppLayout>
-      <div className="space-y-8">
-        {/* Header Section */}
-        <PageHeader title={`Welcome back, ${displayName}`} description="Track and manage your workflow activity">
-          {/* Controls Row - Responsive layout 
-              - Desktop (lg+): All on one row
-              - Tablet (md-lg): Time range row 1, filters + CTA row 2
-              - Mobile (below md): Three rows, each full width
-          */}
-          <div className="flex flex-col gap-3 w-full">
-            {/* Desktop: Single row with all controls */}
-            <div className="hidden lg:flex lg:flex-row lg:items-center lg:gap-3 w-full">
-              <TimeRangeSelector 
-                value={timeRange} 
-                onChange={setTimeRange} 
-                className="border shrink-0" 
-              />
-              <div className="flex items-center gap-3 ml-auto">
-                <DashboardFilters
-                  selectedType={selectedType}
-                  selectedStatus={selectedStatus}
-                  onTypeChange={setSelectedType}
-                  onStatusChange={setSelectedStatus}
-                />
-                <Button className="gap-2 shrink-0" onClick={() => setSheetOpen(true)}>
-                  <Plus className="h-4 w-4" />
-                  New Request
-                </Button>
-              </div>
+      <div className="space-y-6 max-w-6xl">
+        <PageHeader title="Dashboard" description={channel ? channel.title : 'Your channel overview'} />
+
+        {isLoading && <Skeleton className="h-40 w-full" />}
+        {error && <p role="alert" className="text-sm text-destructive">Could not load channels: {error.message}</p>}
+        {!isLoading && !error && !channel && <ConnectYouTubeCard />}
+
+        {channel && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <Metric label="Subscribers" icon={Users} value={channel.hidden_subscriber_count ? 'Hidden' : formatCount(channel.subscriber_count)} />
+              <Metric label="Total views" icon={Eye} value={formatCount(channel.view_count)} />
+              <Metric label="Videos" icon={VideoIcon} value={formatCount(channel.video_count)} />
+              <Metric label="Last synced" icon={Clock} value={formatDateTime(channel.last_synced_at)} />
             </div>
 
-            {/* Tablet (md to lg): Two rows */}
-            <div className="hidden md:flex md:flex-col md:gap-3 lg:hidden w-full">
-              <TimeRangeSelector 
-                value={timeRange} 
-                onChange={setTimeRange} 
-                className="border w-full" 
-              />
-              <div className="flex items-center gap-3 w-full">
-                <DashboardFilters
-                  selectedType={selectedType}
-                  selectedStatus={selectedStatus}
-                  onTypeChange={setSelectedType}
-                  onStatusChange={setSelectedStatus}
-                />
-                <Button className="gap-2 flex-1" onClick={() => setSheetOpen(true)}>
-                  <Plus className="h-4 w-4" />
-                  New Request
-                </Button>
-              </div>
-            </div>
-
-            {/* Mobile (below md): Three rows, full width */}
-            <div className="flex flex-col gap-3 md:hidden w-full">
-              <TimeRangeSelector 
-                value={timeRange} 
-                onChange={setTimeRange} 
-                className="border w-full" 
-              />
-              <DashboardFilters
-                selectedType={selectedType}
-                selectedStatus={selectedStatus}
-                onTypeChange={setSelectedType}
-                onStatusChange={setSelectedStatus}
-                className="w-full"
-              />
-              <Button className="gap-2 w-full" onClick={() => setSheetOpen(true)}>
-                <Plus className="h-4 w-4" />
-                New Request
-              </Button>
-            </div>
-          </div>
-        </PageHeader>
-
-        {/* Metrics Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <MetricCard 
-            label="Total Requests" 
-            value={metrics.total.toString()} 
-            change={{
-              value: timeLabel,
-              trend: 'neutral'
-            }} 
-            icon={FileText} 
-            animationDelay="50ms" 
-          />
-          <MetricCard 
-            label="Pending Review" 
-            value={metrics.pending.toString()} 
-            change={{
-              value: metrics.pending > 0 ? 'Needs attention' : 'All clear',
-              trend: metrics.pending > 5 ? 'down' : 'neutral'
-            }} 
-            icon={Clock} 
-            animationDelay="100ms" 
-          />
-          <MetricCard 
-            label="Approved" 
-            value={metrics.approved.toString()} 
-            change={{
-              value: timeLabel,
-              trend: 'up'
-            }} 
-            icon={CheckCircle} 
-            animationDelay="150ms" 
-          />
-          <MetricCard 
-            label="Rejected" 
-            value={metrics.rejected.toString()} 
-            change={{
-              value: timeLabel,
-              trend: 'neutral'
-            }} 
-            icon={XCircle} 
-            animationDelay="200ms" 
-          />
-        </div>
-
-        {/* Request Volume Chart - Full Width */}
-        <RequestVolumeChart data={volumeData} timeLabel={timeLabel} />
-
-        {/* Two Charts Side by Side - show side-by-side on desktop only */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <StatusDistributionChart data={statusData} />
-          <RequestsByTypeChart data={typeData} />
-        </div>
+            <Card>
+              <CardHeader><CardTitle className="text-base">Channel growth</CardTitle></CardHeader>
+              <CardContent>
+                {history && history.length >= 2 ? (
+                  <div className="h-64" role="img" aria-label="Subscriber growth over time">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={history}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                        <XAxis dataKey="snapshot_date" stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                        <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} />
+                        <Tooltip contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))' }} />
+                        <Area type="monotone" dataKey="subscribers" stroke="hsl(var(--primary))" fill="hsl(var(--primary) / 0.15)" />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <EmptyState icon={TrendingUp} title="History is still building"
+                    description="Growth charts need at least two daily snapshots. They are recorded automatically once syncing is live." />
+                )}
+              </CardContent>
+            </Card>
+          </>
+        )}
       </div>
-
-      <NewRequestSheet 
-        open={sheetOpen} 
-        onOpenChange={setSheetOpen} 
-      />
     </AppLayout>
   );
 }
