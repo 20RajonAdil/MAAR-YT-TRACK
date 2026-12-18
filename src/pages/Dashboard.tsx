@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useChannels, useStatsHistory } from '@/hooks/useChannels';
 import { formatCount, formatDateTime } from '@/lib/format';
 import { TrendingUp } from 'lucide-react';
+import { SyncButton } from '@/components/shared/SyncButton';
 
 function Metric({ label, value, icon: Icon }: { label: string; value: string; icon: typeof Eye }) {
   return (
@@ -32,7 +33,9 @@ export default function Dashboard() {
   return (
     <AppLayout>
       <div className="space-y-6 max-w-6xl">
-        <PageHeader title="Dashboard" description={channel ? channel.title : 'Your channel overview'} />
+        <PageHeader title="Dashboard" description={channel ? channel.title : 'Your channel overview'}>
+          {channel && <div><SyncButton channelId={channel.id} /></div>}
+        </PageHeader>
 
         {isLoading && <Skeleton className="h-40 w-full" />}
         {error && <p role="alert" className="text-sm text-destructive">Could not load channels: {error.message}</p>}

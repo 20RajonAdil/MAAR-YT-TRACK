@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useChannels, useVideos } from '@/hooks/useChannels';
+import { SyncButton } from '@/components/shared/SyncButton';
 import { formatCount, formatDate } from '@/lib/format';
 
 export default function Videos() {
@@ -17,7 +18,9 @@ export default function Videos() {
   return (
     <AppLayout>
       <div className="space-y-6 max-w-6xl">
-        <PageHeader title="My Videos" description="Long-form videos and Shorts from your connected channel" />
+        <PageHeader title="My Videos" description="Long-form videos and Shorts from your connected channel">
+          {channel && <div><SyncButton channelId={channel.id} /></div>}
+        </PageHeader>
         {(loadingChannels || loadingVideos) && <Skeleton className="h-48 w-full" />}
         {error && <p role="alert" className="text-sm text-destructive">Could not load videos: {error.message}</p>}
         {!loadingChannels && !channel && <ConnectYouTubeCard />}

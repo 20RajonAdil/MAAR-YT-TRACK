@@ -18,21 +18,60 @@ You need: Node 18+, a [Supabase](https://supabase.com) project, a Google Cloud p
 2. **Credentials > Create OAuth client ID > Web application**.
    - Authorised redirect URI: `https://<your-project-ref>.supabase.co/auth/v1/callback`
 3. Copy the Client ID and Client Secret into Supabase: Authentication > Providers > **Google** > enable and paste both.
-4. Stage 2 will also enable the **YouTube Data API v3** and **YouTube Analytics API** and add YouTube scopes
-   (these are sensitive scopes that require Google verification before public launch).
+4. YouTube access is configured in section 3 below.
 
-## 3. Environment variables
+## 3. YouTube connection (Stage 2)
+
+Signing in with Google gives identity only. Reading a channel is a separate consent handled by Edge Functions.
+
+1. Google Cloud Console > APIs & Services > Library: enable **YouTube Data API v3** and **YouTube Analytics API**.
+2. OAuth consent screen > Data access (Scopes): add
+   `https://www.googleapis.com/auth/youtube.readonly` and `https://www.googleapis.com/auth/yt-analytics.readonly`.
+3. On the **same OAuth client** as sign-in, add a second authorised redirect URI:
+   `https://<your-project-ref>.supabase.co/functions/v1/youtube-oauth-callback`
+4. Set the Edge Function secrets (see the table below) and deploy:
+   ```sh
+   npx supabase functions deploy youtube-connect-start
+   npx supabase functions deploy youtube-oauth-callback --no-verify-jwt
+   npx supabase functions deploy youtube-sync
+   npx supabase functions deploy youtube-disconnect
+   ```
+5. While the app is in **Testing** mode, only listed test users can connect, and Google expires refresh tokens after 7 days.
+   Both scopes are *sensitive*: to let the public connect, submit the app for Google verification (privacy policy URL,
+   scope justification, demo video). Plan for this early.
+
+Quota: the Data API default is 10,000 units/day. A sync costs roughly `1 + pages + ceil(videos/50)` units
+(about 45 for a 1,000-video channel). Syncs are throttled to one per channel per 10 minutes.
+
+Known limitation: the official API has no "is a Short" flag, so videos of 60 seconds or less are labelled Short and longer
+ones Long-form (livestreams are labelled Live). Shorts between 61 seconds and 3 minutes are therefore labelled Long-form.
+
+## 4. Environment variables
 
 | Variable | Where it goes | Secret? |
 |----------|---------------|---------|
 | `VITE_SUPABASE_URL` | `.env.local` and Vercel project env | No |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | `.env.local` and Vercel project env | No (public key) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` (Stage 2) | `supabase secrets set ...` (Edge Functions) | **Yes. Never in the frontend or the repo** |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `supabase secrets set ...` | **Yes** |
+| `TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`) | `supabase secrets set ...` | **Yes** |
+| `OAUTH_STATE_SECRET` (`openssl rand -base64 32`) | `supabase secrets set ...` | **Yes** |
+| `APP_URL` (frontend origin, no trailing slash) | `supabase secrets set ...` | No |
 
-## 4. Run and deploy
+Never put the secret rows in the frontend or the repo.
+
+## 5. Run and deploy
 
 - Local: `npm run dev`.
 - Vercel: import the repo, set the two `VITE_` variables, deploy. `vercel.json` handles SPA routing.
+
+## Verify Stage 2
+
+1. Settings > **Connect YouTube**, approve both permissions on Google's screen.
+2. You return to Settings; videos import automatically. My Videos shows thumbnails, types and view counts.
+3. Dashboard shows subscribers, views and video count. **Sync now** twice in a row: the second reports it is throttled.
+4. In the table editor, `youtube_oauth_tokens` values start with `v1.` (encrypted); no plaintext token appears anywhere.
+5. Untick the analytics permission on the consent screen and reconnect: the channel shows "No analytics access".
+6. **Disconnect**: the channel and its videos disappear and the app disappears from myaccount.google.com/permissions.
 
 ## Verify Stage 1
 

@@ -15,7 +15,7 @@ Built in verified stages.
 | Stage | Scope | State |
 |-------|-------|-------|
 | 1 | Auth (Google), database + RLS, app shell, settings | **Done** |
-| 2 | YouTube OAuth (extra scopes), encrypted server-side tokens, channel + video sync, disconnect | Planned |
+| 2 | YouTube OAuth (extra scopes), encrypted server-side tokens, channel + video sync, disconnect | **Done** (needs your Google credentials to run) |
 | 3 | Analytics snapshots, traffic sources, dashboard charts | Planned |
 | 4 | Intelligence engine: keywords, video analysis, upload times, anomaly detection, recommendations | Planned |
 | 5 | Model-free assistant, weekly reports, notifications, scheduled jobs | Planned |
@@ -41,7 +41,7 @@ Full Supabase and Google Cloud setup: see [docs/SETUP.md](docs/SETUP.md).
 
 ## Scripts
 
-`npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint`
+`npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint` · `npm test`
 
 ## Security model
 

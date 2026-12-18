@@ -1,30 +1,81 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { ConnectYouTubeCard } from '@/components/shared/ConnectYouTubeCard';
+import { ConnectYouTubeButton, ConnectYouTubeCard } from '@/components/shared/ConnectYouTubeCard';
+import { SyncButton } from '@/components/shared/SyncButton';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useChannels } from '@/hooks/useChannels';
+import { useDisconnectChannel, useSyncChannel } from '@/hooks/useYouTube';
+import { formatDateTime } from '@/lib/format';
+
+const ERROR_MESSAGES: Record<string, string> = {
+  access_denied: 'Google access was cancelled. Nothing was connected.',
+  missing_youtube_permission: 'The YouTube permission was not granted. Please tick it on the Google consent screen.',
+  no_channel: 'That Google account has no YouTube channel.',
+  no_refresh_token: 'Google did not return long-term access. Please try connecting again.',
+  invalid_state: 'The connection link expired. Please try again.',
+};
 
 export default function Settings() {
   const { user, profile, refreshProfile, signOut } = useAuth();
   const { data: channels } = useChannels();
+  const qc = useQueryClient();
+  const sync = useSyncChannel();
+  const disconnect = useDisconnectChannel();
+  const [params, setParams] = useSearchParams();
   const [displayName, setDisplayName] = useState('');
   const [timezone, setTimezone] = useState('UTC');
   const [saving, setSaving] = useState(false);
+  const pendingInitialSync = useRef(false);
 
   useEffect(() => {
-    if (profile) {
-      setDisplayName(profile.display_name ?? '');
-      setTimezone(profile.timezone);
-    }
+    if (profile) { setDisplayName(profile.display_name ?? ''); setTimezone(profile.timezone); }
   }, [profile]);
+
+  // Handle the redirect back from Google.
+  useEffect(() => {
+    const status = params.get('youtube');
+    if (!status) return;
+    if (status === 'connected') {
+      toast.success('YouTube connected. Importing your videos…');
+      pendingInitialSync.current = true;
+      void qc.invalidateQueries({ queryKey: ['channels'] });
+    } else {
+      toast.error(ERROR_MESSAGES[params.get('reason') ?? ''] ?? 'Could not connect YouTube. Please try again.');
+    }
+    setParams({}, { replace: true });
+  }, [params, setParams, qc]);
+
+  // First import for freshly connected channels.
+  useEffect(() => {
+    if (!pendingInitialSync.current || !channels) return;
+    const fresh = channels.filter((c) => !c.last_synced_at && c.connection_status === 'active');
+    if (fresh.length === 0) return;
+    pendingInitialSync.current = false;
+    void (async () => {
+      for (const c of fresh) {
+        try {
+          const r = await sync.mutateAsync(c.id);
+          toast.success(`Imported ${r.videos} videos from ${c.title}`);
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : 'Sync failed');
+        }
+      }
+    })();
+  }, [channels, sync]);
 
   const save = async () => {
     if (!user) return;
@@ -35,6 +86,12 @@ export default function Settings() {
     await refreshProfile();
     toast.success('Profile saved');
   };
+
+  const doDisconnect = (id: string) =>
+    disconnect.mutate(id, {
+      onSuccess: (r) => toast.success(r.revoked_at_google ? 'Disconnected. Access revoked and data deleted.' : 'Data deleted. Google could not confirm revocation; you can also remove access at myaccount.google.com/permissions.'),
+      onError: (e) => toast.error(e.message),
+    });
 
   return (
     <AppLayout>
@@ -60,16 +117,51 @@ export default function Settings() {
           <CardHeader><CardTitle className="text-base">Connected channels</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             {channels && channels.length > 0 ? (
-              channels.map((c) => (
-                <div key={c.id} className="flex items-center justify-between border border-border p-3">
-                  <div><p className="font-medium text-foreground">{c.title}</p><p className="text-xs text-muted-foreground">{c.custom_url ?? c.yt_channel_id}</p></div>
-                  <Badge variant="outline">{c.connection_status}</Badge>
-                </div>
-              ))
+              <>
+                {channels.map((c) => (
+                  <div key={c.id} className="border border-border p-3 space-y-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium text-foreground truncate">{c.title}</p>
+                        <p className="text-xs text-muted-foreground">{c.custom_url ?? c.yt_channel_id} · last synced {formatDateTime(c.last_synced_at)}</p>
+                      </div>
+                      <div className="flex gap-2 shrink-0">
+                        <Badge variant="outline">{c.connection_status}</Badge>
+                        <Badge variant="outline">{c.analytics_authorized ? 'Analytics on' : 'No analytics access'}</Badge>
+                      </div>
+                    </div>
+                    {c.connection_status !== 'active' && (
+                      <p className="text-sm text-destructive" role="alert">Google access for this channel is no longer valid. Reconnect to resume syncing.</p>
+                    )}
+                    {!c.analytics_authorized && c.connection_status === 'active' && (
+                      <p className="text-xs text-muted-foreground">The analytics permission was not granted, so traffic and retention reports will be unavailable. Reconnect and tick every permission to enable them.</p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {c.connection_status === 'active' ? <SyncButton channelId={c.id} /> : <ConnectYouTubeButton label="Reconnect" />}
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild><Button variant="outline" size="sm" disabled={disconnect.isPending}>Disconnect</Button></AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Disconnect {c.title}?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              This revokes MAAR YT Track's access at Google and permanently deletes this channel's stored videos,
+                              snapshots, keyword research, assessments and recommendations. It cannot be undone.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <AlertDialogAction onClick={() => doDisconnect(c.id)}>Disconnect and delete data</AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </div>
+                  </div>
+                ))}
+                <ConnectYouTubeButton label="Connect another channel" />
+              </>
             ) : (
               <ConnectYouTubeCard />
             )}
-            <p className="text-xs text-muted-foreground">Disconnecting a channel (revoking Google access and deleting its stored data) is added in Stage 2.</p>
           </CardContent>
         </Card>
 
