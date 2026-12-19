@@ -35,6 +35,7 @@ Signing in with Google gives identity only. Reading a channel is a separate cons
    npx supabase functions deploy youtube-oauth-callback --no-verify-jwt
    npx supabase functions deploy youtube-sync
    npx supabase functions deploy youtube-disconnect
+   npx supabase functions deploy analytics-sync
    ```
 5. While the app is in **Testing** mode, only listed test users can connect, and Google expires refresh tokens after 7 days.
    Both scopes are *sensitive*: to let the public connect, submit the app for Google verification (privacy policy URL,
@@ -63,6 +64,27 @@ Never put the secret rows in the frontend or the repo.
 
 - Local: `npm run dev`.
 - Vercel: import the repo, set the two `VITE_` variables, deploy. `vercel.json` handles SPA routing.
+
+## Analytics (Stage 3)
+
+- Apply the new migration (`supabase db push`, or run `20261218120000_analytics_cache_keys.sql` in the SQL editor) and deploy `analytics-sync` (see above).
+- Reports come from the YouTube Analytics API using the `yt-analytics.readonly` scope granted at connection time.
+- **Caching and quota:** each report is stored in Postgres. Recent data is re-fetched at most every 6 hours; data from a period that
+  has fully settled (4+ days old when fetched) is never fetched again. Opening the Analytics page the second time costs no API calls.
+  A first visit makes about 6 report calls for the channel and 3 for a single video.
+- **Reporting windows** end *yesterday (UTC)*. YouTube analytics lag by 1-2 days and recent days can be revised, and the app says so.
+- **Not available:** impressions and click-through rate are not exposed by the YouTube Analytics API v2 reports used here, so they are
+  not shown (and never estimated). Audience retention curves are also not included yet.
+- "Notable changes" are deterministic rules, not guesses: a *surge* is a day with at least 2x the trailing 14-day mean, at least mean + 3 standard
+  deviations, and at least 20 views. Percentage changes on small numbers are flagged "low volume".
+
+## Verify Stage 3
+
+1. Open **Analytics**: after a few seconds you see KPIs with change vs the previous period, a chart with a dashed previous-period line, traffic sources, countries and devices.
+2. Switch 7 / 28 / 90 days. Reload the page: it loads instantly (served from the database, no new API calls).
+3. In Supabase, `analytics_snapshots` and `traffic_source_reports` contain your rows, and `fetched_at` does not change on reload within 6 hours.
+4. Open any video from **My Videos**: the detail page shows its own history and traffic sources.
+5. Dashboard shows a "Last 28 days" summary.
 
 ## Verify Stage 2
 

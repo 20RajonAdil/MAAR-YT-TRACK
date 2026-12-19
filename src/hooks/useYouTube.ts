@@ -13,7 +13,7 @@ async function functionError(error: unknown): Promise<string> {
   return error instanceof Error ? error.message : 'Request failed';
 }
 
-async function invoke<T>(name: string, body?: Record<string, unknown>): Promise<T> {
+export async function invoke<T>(name: string, body?: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke<T>(name, { body });
   if (error) throw new Error(await functionError(error));
   return data as T;

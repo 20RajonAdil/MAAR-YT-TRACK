@@ -3,13 +3,15 @@ import { Toaster as Sonner } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { BarChart3, Bot, Clock, FileText, HeartPulse, Lightbulb, Search } from 'lucide-react';
+import { Bot, Clock, FileText, HeartPulse, Lightbulb, Search } from 'lucide-react';
 import { AuthProvider } from '@/hooks/useAuth';
 import { ThemeProvider } from '@/hooks/useTheme';
 import Auth from './pages/Auth';
 import Dashboard from './pages/Dashboard';
 import Videos from './pages/Videos';
 import Settings from './pages/Settings';
+import Analytics from './pages/Analytics';
+import VideoDetail from './pages/VideoDetail';
 import ComingSoon from './pages/ComingSoon';
 import NotFound from './pages/NotFound';
 
@@ -35,7 +37,8 @@ const App = () => {
                 <Route path="/auth" element={<Auth />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/videos" element={<Videos />} />
-                <Route path="/analytics" element={<ComingSoon title="Analytics" description="Traffic sources, geography, devices and period comparisons" icon={BarChart3} stage="Stage 3" />} />
+                <Route path="/analytics" element={<Analytics />} />
+                <Route path="/videos/:videoId" element={<VideoDetail />} />
                 <Route path="/keywords" element={<ComingSoon title="Keywords" description="YouTube keyword research and opportunity scoring" icon={Search} stage="Stage 4" />} />
                 <Route path="/upload-times" element={<ComingSoon title="Upload Times" description="Recommended publishing windows from your own history" icon={Clock} stage="Stage 4" />} />
                 <Route path="/health" element={<ComingSoon title="Video Health" description="Automated anomaly detection and checks" icon={HeartPulse} stage="Stage 4" />} />

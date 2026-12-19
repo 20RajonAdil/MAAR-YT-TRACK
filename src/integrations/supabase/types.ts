@@ -38,12 +38,13 @@ export type ChannelStatsSnapshotRow = {
 }
 export type AnalyticsSnapshotRow = {
   id: string; channel_id: string; user_id: string; video_id: string | null;
-  period_start: string; period_end: string; dimension: string; metrics: Json; fetched_at: string;
+  period_start: string; period_end: string; dimension: string; metrics: Json; window_days: number | null;
+  video_key: string; fetched_at: string;
 }
 export type TrafficSourceReportRow = {
   id: string; channel_id: string; user_id: string; video_id: string | null;
   period_start: string; period_end: string; source_type: string; views: number;
-  watch_time_minutes: number | null; fetched_at: string;
+  watch_time_minutes: number | null; window_days: number | null; video_key: string; fetched_at: string;
 }
 export type KeywordResearchRow = {
   id: string; user_id: string; channel_id: string | null; video_id: string | null; seed: string;

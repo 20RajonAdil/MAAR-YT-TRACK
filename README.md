@@ -16,7 +16,7 @@ Built in verified stages.
 |-------|-------|-------|
 | 1 | Auth (Google), database + RLS, app shell, settings | **Done** |
 | 2 | YouTube OAuth (extra scopes), encrypted server-side tokens, channel + video sync, disconnect | **Done** (needs your Google credentials to run) |
-| 3 | Analytics snapshots, traffic sources, dashboard charts | Planned |
+| 3 | Analytics snapshots, traffic sources, geography/devices, period comparison, video detail pages | **Done** (needs your Google credentials to run) |
 | 4 | Intelligence engine: keywords, video analysis, upload times, anomaly detection, recommendations | Planned |
 | 5 | Model-free assistant, weekly reports, notifications, scheduled jobs | Planned |
 

@@ -6,7 +6,11 @@ import { ConnectYouTubeCard } from '@/components/shared/ConnectYouTubeCard';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Link } from 'react-router-dom';
+import { useMemo } from 'react';
 import { useChannels, useStatsHistory } from '@/hooks/useChannels';
+import { useDailySeries, useEnsureAnalytics } from '@/hooks/useAnalytics';
+import { addDays, change, sumWindow, windowRange } from '@/lib/analytics';
 import { formatCount, formatDateTime } from '@/lib/format';
 import { TrendingUp } from 'lucide-react';
 import { SyncButton } from '@/components/shared/SyncButton';
@@ -20,6 +24,47 @@ function Metric({ label, value, icon: Icon }: { label: string; value: string; ic
           <p className="text-2xl font-semibold text-foreground mt-1">{value}</p>
         </div>
         <Icon className="h-5 w-5 text-muted-foreground" />
+      </CardContent>
+    </Card>
+  );
+}
+
+function RecentPerformance({ channelId, authorized }: { channelId: string; authorized: boolean }) {
+  useEnsureAnalytics(channelId, null, 28, authorized);
+  const daily = useDailySeries(channelId, null);
+  const stats = useMemo(() => {
+    if (!daily.end || daily.rows.length === 0) return null;
+    const cur = windowRange(daily.end, 28);
+    const prev = windowRange(addDays(cur.start, -1), 28);
+    return { c: sumWindow(daily.rows, cur.start, cur.end), p: sumWindow(daily.rows, prev.start, prev.end) };
+  }, [daily.rows, daily.end]);
+
+  if (!authorized) return null;
+  const fmt = (c: ReturnType<typeof change>) => (c.pct === null ? 'new' : `${c.pct > 0 ? '+' : ''}${c.pct.toFixed(1)}% vs previous 28 days${c.lowVolume ? ' (low volume)' : ''}`);
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardTitle className="text-base">Last 28 days</CardTitle>
+        <Link to="/analytics" className="text-sm text-primary hover:underline">Full analytics</Link>
+      </CardHeader>
+      <CardContent>
+        {!stats ? (
+          <p className="text-sm text-muted-foreground">{daily.isLoading ? 'Loading analytics…' : 'Analytics are being fetched. Check back in a moment.'}</p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              { label: 'Views', v: formatCount(stats.c.views), ch: change(stats.c.views, stats.p.views) },
+              { label: 'Watch time (hours)', v: formatCount(Math.round(stats.c.watchHours)), ch: change(stats.c.watchHours, stats.p.watchHours) },
+              { label: 'Net subscribers', v: `${stats.c.netSubscribers > 0 ? '+' : ''}${formatCount(stats.c.netSubscribers)}`, ch: change(stats.c.netSubscribers, stats.p.netSubscribers, 10) },
+            ].map((m) => (
+              <div key={m.label}>
+                <p className="text-sm text-muted-foreground">{m.label}</p>
+                <p className="text-xl font-semibold text-foreground">{m.v}</p>
+                <p className="text-xs text-muted-foreground">{fmt(m.ch)}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -49,6 +94,8 @@ export default function Dashboard() {
               <Metric label="Videos" icon={VideoIcon} value={formatCount(channel.video_count)} />
               <Metric label="Last synced" icon={Clock} value={formatDateTime(channel.last_synced_at)} />
             </div>
+
+            <RecentPerformance channelId={channel.id} authorized={channel.analytics_authorized} />
 
             <Card>
               <CardHeader><CardTitle className="text-base">Channel growth</CardTitle></CardHeader>
