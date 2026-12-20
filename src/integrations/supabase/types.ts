@@ -71,7 +71,7 @@ export type VideoStatsSnapshotRow = {
 export type NotificationRow = {
   id: string; user_id: string; channel_id: string | null; type: string;
   severity: 'info' | 'opportunity' | 'warning'; title: string; body: string | null;
-  data: Json; read_at: string | null; created_at: string;
+  data: Json; read_at: string | null; dedupe_key: string | null; created_at: string;
 }
 export type WeeklyReportRow = {
   id: string; user_id: string; channel_id: string; period_start: string; period_end: string;

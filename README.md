@@ -8,19 +8,38 @@ upload-time windows and prioritised recommendations.
 paid AI token. Insights come from TypeScript, PostgreSQL, statistics, stored history and transparent
 rules, and every conclusion should show the data behind it (and separate confirmed facts from possible causes).
 
+## What it does
+
+- **Sign in with Google**, connect your channel with a separate, read-only, revocable YouTube permission.
+- **Dashboard, My Videos, Analytics**: growth, traffic sources, countries, devices, period comparisons, surge detection. Shorts and long-form are kept apart.
+- **Video content analysis**: scores titles and descriptions, finds what a video is about and what is missing, without encouraging keyword stuffing.
+- **Keyword research**: relevance, demand signal, competition and channel fit, with every number labelled as API data or an estimate.
+- **Upload-time predictor**: best historical slots per format, with confidence that depends on how much data exists.
+- **Video health**: robust statistics and peer comparison, so normal fluctuation is not flagged. Observations and possible causes are kept separate.
+- **Recommendations**: ranked by impact, confidence and effort; the app measures what happened after you act and learns which advice works for you.
+- **Assistant**: ask about your channel in plain language. Rule-based, answers only from stored data.
+- **Weekly reports, notifications, scheduled refreshes, data retention, account deletion.**
+
 ## Status
 
-Built in verified stages.
+All five build stages are complete. Each was verified with type-checking, linting, unit tests and a production build.
+The only thing that cannot be verified without your own credentials is the live connection to Google and YouTube.
 
-| Stage | Scope | State |
-|-------|-------|-------|
-| 1 | Auth (Google), database + RLS, app shell, settings | **Done** |
-| 2 | YouTube OAuth (extra scopes), encrypted server-side tokens, channel + video sync, disconnect | **Done** (needs your Google credentials to run) |
-| 3 | Analytics snapshots, traffic sources, geography/devices, period comparison, video detail pages | **Done** (needs your Google credentials to run) |
-| 4 | Intelligence engine: keywords, video analysis, upload times, anomaly detection, recommendations, learning loop | **Done** (see [docs/INTELLIGENCE.md](docs/INTELLIGENCE.md)) |
-| 5 | Model-free assistant, weekly reports, notifications, scheduled jobs | Planned |
+| Stage | Scope |
+|-------|-------|
+| 1 | Google auth, database with Row Level Security, app shell, settings |
+| 2 | YouTube OAuth, encrypted server-side tokens, channel and video sync, disconnect |
+| 3 | Analytics snapshots, traffic sources, geography and devices, comparisons, video pages |
+| 4 | Intelligence engine (see [docs/INTELLIGENCE.md](docs/INTELLIGENCE.md)) |
+| 5 | Assistant, weekly reports, notifications, scheduled jobs, retention, account deletion |
 
-Pages for unbuilt modules show an explicit "Planned for Stage N" state. No fake statistics are displayed.
+## Known limitations
+
+- YouTube provides no search volume, impressions or click-through rate through the official APIs used here, so none are shown or invented.
+- Shorts are identified by duration (60 seconds or less); the API has no Shorts flag.
+- Trend detection needs about three weeks of stored view counters and a handful of comparable videos, so a newly connected channel shows fewer insights at first.
+- Public use of the YouTube scopes requires Google's OAuth verification; until then only listed test users can connect.
+- Keyword research costs about 100 units of the shared 10,000-unit daily YouTube quota per new search, so it is rate limited.
 
 ## Stack
 
@@ -42,6 +61,8 @@ Full Supabase and Google Cloud setup: see [docs/SETUP.md](docs/SETUP.md).
 ## Scripts
 
 `npm run dev` · `npm run build` · `npm run typecheck` · `npm run lint` · `npm test`
+
+Edge Functions are type-checked with Deno: `cd supabase/functions && deno check */index.ts`.
 
 ## Security model
 

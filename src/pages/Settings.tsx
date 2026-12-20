@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -18,7 +18,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useChannels } from '@/hooks/useChannels';
-import { useDisconnectChannel, useSyncChannel } from '@/hooks/useYouTube';
+import { invoke, useDisconnectChannel, useSyncChannel } from '@/hooks/useYouTube';
 import { formatDateTime } from '@/lib/format';
 
 const ERROR_MESSAGES: Record<string, string> = {
@@ -40,6 +40,9 @@ export default function Settings() {
   const [timezone, setTimezone] = useState('UTC');
   const [saving, setSaving] = useState(false);
   const pendingInitialSync = useRef(false);
+  const nav = useNavigate();
+  const [confirmText, setConfirmText] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (profile) { setDisplayName(profile.display_name ?? ''); setTimezone(profile.timezone); }
@@ -85,6 +88,19 @@ export default function Settings() {
     if (error) return toast.error(error.message);
     await refreshProfile();
     toast.success('Profile saved');
+  };
+
+  const deleteAccount = async () => {
+    setDeleting(true);
+    try {
+      await invoke('delete-account', { confirm: 'DELETE' });
+      await supabase.auth.signOut();
+      toast.success('Your account and all stored data were deleted.');
+      nav('/auth', { replace: true });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not delete the account');
+      setDeleting(false);
+    }
   };
 
   const doDisconnect = (id: string) =>
@@ -167,7 +183,27 @@ export default function Settings() {
 
         <Card>
           <CardHeader><CardTitle className="text-base">Account</CardTitle></CardHeader>
-          <CardContent><Button variant="outline" onClick={() => void signOut()}>Sign out</Button></CardContent>
+          <CardContent className="space-y-4">
+            <Button variant="outline" onClick={() => void signOut()}>Sign out</Button>
+            <div className="border border-destructive/40 p-3 space-y-2">
+              <p className="text-sm font-medium text-foreground">Delete account</p>
+              <p className="text-xs text-muted-foreground">Revokes access at Google for every connected channel and permanently deletes your account and everything stored for it: videos, analytics, research, reports, chats and notifications. This cannot be undone.</p>
+              <AlertDialog onOpenChange={() => setConfirmText('')}>
+                <AlertDialogTrigger asChild><Button variant="outline" size="sm" className="text-destructive">Delete my account…</Button></AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+                    <AlertDialogDescription>Type <strong>DELETE</strong> to confirm. Everything will be permanently removed.</AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <Input aria-label="Type DELETE to confirm" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction disabled={confirmText !== 'DELETE' || deleting} onClick={(e) => { e.preventDefault(); void deleteAccount(); }}>{deleting ? 'Deleting…' : 'Delete everything'}</AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </CardContent>
         </Card>
       </div>
     </AppLayout>

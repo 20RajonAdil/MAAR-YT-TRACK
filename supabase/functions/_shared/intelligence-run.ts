@@ -8,6 +8,8 @@ import { evaluateVideoOutcome, kindEffectiveness, type Verdict } from './intelli
 import { generateRecommendations, type RecKeyword } from './intelligence/recommendations.ts';
 import { shiftDay, type Snap } from './intelligence/series.ts';
 import { storeMetadataAssessment } from './assessments.ts';
+import { noticesFromRun } from './intelligence/notifications.ts';
+import { sendNotices } from './notify.ts';
 
 const MAX_VIDEOS = 1000; const TREND_VIDEOS = 300;
 
@@ -107,15 +109,18 @@ export async function runIntelligence(admin: SupabaseClient, channelId: string, 
   });
   const { data: existing } = await admin.from('recommendations').select('id, dedupe_key, status').eq('channel_id', channelId).not('dedupe_key', 'is', null);
   const byKey = new Map((existing ?? []).map((e) => [e.dedupe_key as string, e]));
+  const newRecs: { dedupeKey: string; title: string; priority: number; videoId: string | null }[] = [];
   for (const r of recs) {
     const row = { kind: r.kind, video_id: r.videoId, title: r.title, rationale: r.rationale, evidence: { ...r.evidence, impact: r.impact, effortFactorApplied: r.effort }, priority_score: r.priority, confidence: r.confidence, effort: r.effort };
     const ex = byKey.get(r.dedupeKey);
-    if (!ex) await admin.from('recommendations').insert({ ...row, user_id: userId, channel_id: channelId, dedupe_key: r.dedupeKey, status: 'open' });
+    if (!ex) { await admin.from('recommendations').insert({ ...row, user_id: userId, channel_id: channelId, dedupe_key: r.dedupeKey, status: 'open' }); newRecs.push({ dedupeKey: r.dedupeKey, title: r.title, priority: r.priority, videoId: r.videoId }); }
     else if (ex.status === 'open') await admin.from('recommendations').update(row).eq('id', ex.id);
   }
   const live = new Set(recs.map((r) => r.dedupeKey));
   const stale = (existing ?? []).filter((e) => e.status === 'open' && !live.has(e.dedupe_key as string)).map((e) => e.id);
   if (stale.length) await admin.from('recommendations').delete().in('id', stale);
+
+  await sendNotices(admin, userId, channelId, noticesFromRun({ findings, newRecs, videoTitles: new Map(videos.map((v) => [v.id, v.title])), now }));
 
   return { videosAnalyzed: videos.length, findings: findings.length, recommendations: recs.length, outcomesEvaluated: evaluated, skipped };
 }
