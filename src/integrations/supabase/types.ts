@@ -48,7 +48,7 @@ export type TrafficSourceReportRow = {
 }
 export type KeywordResearchRow = {
   id: string; user_id: string; channel_id: string | null; video_id: string | null; seed: string;
-  results: Json; data_provenance: Json; created_at: string;
+  results: Json; data_provenance: Json; seed_norm: string | null; created_at: string;
 }
 export type VideoAssessmentRow = {
   id: string; user_id: string; channel_id: string; video_id: string; assessment_type: string;
@@ -59,8 +59,15 @@ export type RecommendationRow = {
   title: string; rationale: string; evidence: Json; priority_score: number | null;
   confidence: number | null; effort: 'low' | 'medium' | 'high' | null;
   status: 'open' | 'accepted' | 'dismissed' | 'done'; outcome: Json | null;
-  evaluated_at: string | null; created_at: string; updated_at: string;
+  evaluated_at: string | null; dedupe_key: string | null; acted_at: string | null; created_at: string; updated_at: string;
 }
+export type ChannelInsightRow = {
+  id: string; channel_id: string; user_id: string; kind: string; payload: Json; computed_at: string;
+};
+export type VideoStatsSnapshotRow = {
+  id: string; video_id: string; channel_id: string; user_id: string; snapshot_date: string;
+  view_count: number | null; like_count: number | null; comment_count: number | null; created_at: string;
+};
 export type NotificationRow = {
   id: string; user_id: string; channel_id: string | null; type: string;
   severity: 'info' | 'opportunity' | 'warning'; title: string; body: string | null;
@@ -90,6 +97,8 @@ export interface Database {
       keyword_research: Table<KeywordResearchRow, 'user_id' | 'seed'>;
       video_assessments: Table<VideoAssessmentRow, 'user_id' | 'channel_id' | 'video_id' | 'assessment_type'>;
       recommendations: Table<RecommendationRow, 'user_id' | 'channel_id' | 'kind' | 'title' | 'rationale'>;
+      channel_insights: Table<ChannelInsightRow, 'channel_id' | 'user_id' | 'kind' | 'payload'>;
+      video_stats_snapshots: Table<VideoStatsSnapshotRow, 'video_id' | 'channel_id' | 'user_id' | 'snapshot_date'>;
       notifications: Table<NotificationRow, 'user_id' | 'type' | 'title'>;
       weekly_reports: Table<WeeklyReportRow, 'user_id' | 'channel_id' | 'period_start' | 'period_end' | 'content'>;
       assistant_conversations: Table<AssistantConversationRow, 'user_id'>;

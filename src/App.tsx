@@ -3,7 +3,7 @@ import { Toaster as Sonner } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Bot, Clock, FileText, HeartPulse, Lightbulb, Search } from 'lucide-react';
+import { Bot, FileText } from 'lucide-react';
 import { AuthProvider } from '@/hooks/useAuth';
 import { ThemeProvider } from '@/hooks/useTheme';
 import Auth from './pages/Auth';
@@ -11,6 +11,10 @@ import Dashboard from './pages/Dashboard';
 import Videos from './pages/Videos';
 import Settings from './pages/Settings';
 import Analytics from './pages/Analytics';
+import Keywords from './pages/Keywords';
+import UploadTimes from './pages/UploadTimes';
+import Health from './pages/Health';
+import Recommendations from './pages/Recommendations';
 import VideoDetail from './pages/VideoDetail';
 import ComingSoon from './pages/ComingSoon';
 import NotFound from './pages/NotFound';
@@ -39,10 +43,10 @@ const App = () => {
                 <Route path="/videos" element={<Videos />} />
                 <Route path="/analytics" element={<Analytics />} />
                 <Route path="/videos/:videoId" element={<VideoDetail />} />
-                <Route path="/keywords" element={<ComingSoon title="Keywords" description="YouTube keyword research and opportunity scoring" icon={Search} stage="Stage 4" />} />
-                <Route path="/upload-times" element={<ComingSoon title="Upload Times" description="Recommended publishing windows from your own history" icon={Clock} stage="Stage 4" />} />
-                <Route path="/health" element={<ComingSoon title="Video Health" description="Automated anomaly detection and checks" icon={HeartPulse} stage="Stage 4" />} />
-                <Route path="/recommendations" element={<ComingSoon title="Recommendations" description="Prioritised next steps with evidence" icon={Lightbulb} stage="Stage 4" />} />
+                <Route path="/keywords" element={<Keywords />} />
+                <Route path="/upload-times" element={<UploadTimes />} />
+                <Route path="/health" element={<Health />} />
+                <Route path="/recommendations" element={<Recommendations />} />
                 <Route path="/assistant" element={<ComingSoon title="Assistant" description="Ask questions answered from your own data" icon={Bot} stage="Stage 5" />} />
                 <Route path="/reports" element={<ComingSoon title="Reports" description="Weekly channel reports" icon={FileText} stage="Stage 5" />} />
                 <Route path="/settings" element={<Settings />} />

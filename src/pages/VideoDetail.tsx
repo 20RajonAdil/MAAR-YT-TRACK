@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
+import { ContentAnalysis } from '@/components/intelligence/ContentAnalysis';
 import { AnalyticsPanel } from '@/components/analytics/AnalyticsPanel';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -46,6 +47,7 @@ export default function VideoDetail() {
                 {video.description && <p className="text-sm text-muted-foreground line-clamp-3 whitespace-pre-line">{video.description}</p>}
               </div>
             </CardContent></Card>
+            <ContentAnalysis videoId={video.id} videoTitle={video.title} initialNotes={video.creator_notes} />
             {channel && <AnalyticsPanel key={video.id} channelId={channel.id} videoId={video.id} analyticsAuthorized={channel.analytics_authorized} />}
           </>
         )}

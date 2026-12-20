@@ -36,6 +36,9 @@ Signing in with Google gives identity only. Reading a channel is a separate cons
    npx supabase functions deploy youtube-sync
    npx supabase functions deploy youtube-disconnect
    npx supabase functions deploy analytics-sync
+   npx supabase functions deploy keyword-research
+   npx supabase functions deploy video-analysis
+   npx supabase functions deploy intelligence-run
    ```
 5. While the app is in **Testing** mode, only listed test users can connect, and Google expires refresh tokens after 7 days.
    Both scopes are *sensitive*: to let the public connect, submit the app for Google verification (privacy policy URL,
@@ -64,6 +67,22 @@ Never put the secret rows in the frontend or the repo.
 
 - Local: `npm run dev`.
 - Vercel: import the repo, set the two `VITE_` variables, deploy. `vercel.json` handles SPA routing.
+
+## Intelligence engine (Stage 4)
+
+- Apply `20261219000000_intelligence.sql` and deploy the three new functions (above). No new secrets are required.
+- Optional secret `KEYWORD_DAILY_LIMIT` (default 5): new keyword searches per user per day. Each costs about 102 units of your shared 10,000/day YouTube quota
+  (`search.list` is 100 units). Repeating a seed within 24 hours is served from the database.
+- Trend detection needs stored view counters: sync the channel on several different days (the app records one counter snapshot per video per day).
+- How every score and threshold works: see [INTELLIGENCE.md](INTELLIGENCE.md).
+
+## Verify Stage 4
+
+1. Open any video: **Content analysis** > *Analyse this video*. You get a 0-100 score, the topics it detected and specific, explained suggestions. Add a note about what the video contains and re-analyse.
+2. **Keywords**: research a topic from your niche. Candidates show a score, a confidence label and "Show the working". A second search of the same seed within 24 hours uses no quota.
+3. **Recommendations** > *Update insights*: a prioritised list appears. Mark one done; after 14 days of stored history the outcome is measured.
+4. **Upload Times**: with fewer than 15 videos of a format it says so rather than guessing.
+5. **Video Health**: with little history it lists the checks that could not run yet instead of inventing problems.
 
 ## Analytics (Stage 3)
 

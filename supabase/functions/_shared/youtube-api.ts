@@ -62,3 +62,24 @@ export async function fetchVideoDetails(accessToken: string, ids: string[]): Pro
   }
   return out;
 }
+
+export interface SearchHit { videoId: string; channelId: string; title: string }
+
+/** search.list costs 100 quota units per call. Returns up to 50 hits and YouTube's approximate total (capped, not exact). */
+export async function searchVideos(accessToken: string, q: string): Promise<{ hits: SearchHit[]; totalResults: number | null }> {
+  const data = await ytGet<{ items?: { id?: { videoId?: string }; snippet?: { channelId?: string; title?: string } }[]; pageInfo?: { totalResults?: number } }>(
+    'search', { part: 'snippet', type: 'video', q, maxResults: '50', order: 'relevance' }, accessToken);
+  const hits = (data.items ?? []).flatMap((i) => (i.id?.videoId && i.snippet?.channelId ? [{ videoId: i.id.videoId, channelId: i.snippet.channelId, title: i.snippet.title ?? '' }] : []));
+  return { hits, totalResults: data.pageInfo?.totalResults ?? null };
+}
+
+/** 1 quota unit per 50 channels. Subscriber counts are null when the channel hides them. */
+export async function fetchChannelSubscribers(accessToken: string, ids: string[]): Promise<Record<string, number | null>> {
+  const out: Record<string, number | null> = {};
+  for (const group of chunk(ids, 50)) {
+    const data = await ytGet<{ items?: { id: string; statistics?: { subscriberCount?: string; hiddenSubscriberCount?: boolean } }[] }>(
+      'channels', { part: 'statistics', id: group.join(','), maxResults: '50' }, accessToken);
+    for (const c of data.items ?? []) out[c.id] = c.statistics?.hiddenSubscriberCount ? null : Number(c.statistics?.subscriberCount ?? NaN) || null;
+  }
+  return out;
+}

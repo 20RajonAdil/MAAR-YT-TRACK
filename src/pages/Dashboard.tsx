@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { useMemo } from 'react';
 import { useChannels, useStatsHistory } from '@/hooks/useChannels';
 import { useDailySeries, useEnsureAnalytics } from '@/hooks/useAnalytics';
+import { useRecommendations } from '@/hooks/useIntelligence';
 import { addDays, change, sumWindow, windowRange } from '@/lib/analytics';
 import { formatCount, formatDateTime } from '@/lib/format';
 import { TrendingUp } from 'lucide-react';
@@ -24,6 +25,28 @@ function Metric({ label, value, icon: Icon }: { label: string; value: string; ic
           <p className="text-2xl font-semibold text-foreground mt-1">{value}</p>
         </div>
         <Icon className="h-5 w-5 text-muted-foreground" />
+      </CardContent>
+    </Card>
+  );
+}
+
+function TopRecommendations({ channelId }: { channelId: string }) {
+  const recs = useRecommendations(channelId);
+  const open = (recs.data ?? []).filter((r) => r.status === 'open').slice(0, 3);
+  return (
+    <Card>
+      <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardTitle className="text-base">What to do next</CardTitle>
+        <Link to="/recommendations" className="text-sm text-primary hover:underline">All recommendations</Link>
+      </CardHeader>
+      <CardContent>
+        {open.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No open recommendations yet. Press <Link to="/recommendations" className="text-primary hover:underline">Update insights</Link> to analyse your channel.</p>
+        ) : (
+          <ul className="space-y-3">{open.map((r) => (
+            <li key={r.id} className="text-sm"><span className="inline-block min-w-8 text-primary font-medium">{r.priority_score}</span><span className="text-foreground">{r.title}</span></li>
+          ))}</ul>
+        )}
       </CardContent>
     </Card>
   );
@@ -96,6 +119,8 @@ export default function Dashboard() {
             </div>
 
             <RecentPerformance channelId={channel.id} authorized={channel.analytics_authorized} />
+
+            <TopRecommendations channelId={channel.id} />
 
             <Card>
               <CardHeader><CardTitle className="text-base">Channel growth</CardTitle></CardHeader>

@@ -49,9 +49,18 @@ export async function syncChannel(admin: SupabaseClient, channelId: string, user
     const rows = items.map((it) => mapVideoItem(it, channelId, userId, nowIso));
 
     // creator_notes is deliberately absent from these rows, so upserts never overwrite it.
+    const stored: { id: string; view_count: number | null; like_count: number | null; comment_count: number | null }[] = [];
     for (const group of chunk(rows, 200)) {
-      const { error } = await admin.from('videos').upsert(group, { onConflict: 'channel_id,yt_video_id' });
+      const { data, error } = await admin.from('videos').upsert(group, { onConflict: 'channel_id,yt_video_id' }).select('id, view_count, like_count, comment_count');
       if (error) throw new HttpError(500, 'Failed to store videos');
+      stored.push(...(data ?? []));
+    }
+    // One counter snapshot per video per day: powers trend detection without spending Analytics API quota.
+    const today = nowIso.slice(0, 10);
+    for (const group of chunk(stored, 200)) {
+      await admin.from('video_stats_snapshots').upsert(group.map((v) => ({
+        video_id: v.id, channel_id: channelId, user_id: userId, snapshot_date: today, view_count: v.view_count, like_count: v.like_count, comment_count: v.comment_count,
+      })), { onConflict: 'video_id,snapshot_date' });
     }
 
     await admin.from('channel_stats_snapshots').upsert({
