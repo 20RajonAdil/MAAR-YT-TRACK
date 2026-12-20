@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import { useChannels, useStatsHistory } from '@/hooks/useChannels';
 import { useDailySeries, useEnsureAnalytics } from '@/hooks/useAnalytics';
 import { useRecommendations } from '@/hooks/useIntelligence';
+import { useNotifications } from '@/hooks/useNotifications';
 import { addDays, change, sumWindow, windowRange } from '@/lib/analytics';
 import { formatCount, formatDateTime } from '@/lib/format';
 import { TrendingUp } from 'lucide-react';
@@ -45,6 +46,22 @@ function TopRecommendations({ channelId }: { channelId: string }) {
         ) : (
           <ul className="space-y-3">{open.map((r) => (
             <li key={r.id} className="text-sm"><span className="inline-block min-w-8 text-primary font-medium">{r.priority_score}</span><span className="text-foreground">{r.title}</span></li>
+          ))}</ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RecentActivity() {
+  const { data } = useNotifications(5);
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base">Recent activity</CardTitle></CardHeader>
+      <CardContent>
+        {(data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">Important changes, new opportunities and weekly reports will appear here.</p> : (
+          <ul className="space-y-2">{data!.map((n) => (
+            <li key={n.id} className="text-sm"><span className="text-foreground">{n.title}</span>{n.body && <span className="text-muted-foreground"> · {n.body}</span>}<span className="block text-xs text-muted-foreground">{formatDateTime(n.created_at)}</span></li>
           ))}</ul>
         )}
       </CardContent>
@@ -120,7 +137,7 @@ export default function Dashboard() {
 
             <RecentPerformance channelId={channel.id} authorized={channel.analytics_authorized} />
 
-            <TopRecommendations channelId={channel.id} />
+            <div className="grid gap-4 lg:grid-cols-2"><TopRecommendations channelId={channel.id} /><RecentActivity /></div>
 
             <Card>
               <CardHeader><CardTitle className="text-base">Channel growth</CardTitle></CardHeader>

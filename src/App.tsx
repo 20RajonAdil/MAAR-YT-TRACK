@@ -3,7 +3,6 @@ import { Toaster as Sonner } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { Bot, FileText } from 'lucide-react';
 import { AuthProvider } from '@/hooks/useAuth';
 import { ThemeProvider } from '@/hooks/useTheme';
 import Auth from './pages/Auth';
@@ -15,8 +14,9 @@ import Keywords from './pages/Keywords';
 import UploadTimes from './pages/UploadTimes';
 import Health from './pages/Health';
 import Recommendations from './pages/Recommendations';
+import Assistant from './pages/Assistant';
+import Reports from './pages/Reports';
 import VideoDetail from './pages/VideoDetail';
-import ComingSoon from './pages/ComingSoon';
 import NotFound from './pages/NotFound';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000, retry: 1 } } });
@@ -47,8 +47,8 @@ const App = () => {
                 <Route path="/upload-times" element={<UploadTimes />} />
                 <Route path="/health" element={<Health />} />
                 <Route path="/recommendations" element={<Recommendations />} />
-                <Route path="/assistant" element={<ComingSoon title="Assistant" description="Ask questions answered from your own data" icon={Bot} stage="Stage 5" />} />
-                <Route path="/reports" element={<ComingSoon title="Reports" description="Weekly channel reports" icon={FileText} stage="Stage 5" />} />
+                <Route path="/assistant" element={<Assistant />} />
+                <Route path="/reports" element={<Reports />} />
                 <Route path="/settings" element={<Settings />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>

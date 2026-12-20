@@ -39,6 +39,10 @@ Signing in with Google gives identity only. Reading a channel is a separate cons
    npx supabase functions deploy keyword-research
    npx supabase functions deploy video-analysis
    npx supabase functions deploy intelligence-run
+   npx supabase functions deploy assistant-chat
+   npx supabase functions deploy weekly-report
+   npx supabase functions deploy delete-account
+   npx supabase functions deploy scheduled-jobs --no-verify-jwt
    ```
 5. While the app is in **Testing** mode, only listed test users can connect, and Google expires refresh tokens after 7 days.
    Both scopes are *sensitive*: to let the public connect, submit the app for Google verification (privacy policy URL,
@@ -60,6 +64,8 @@ ones Long-form (livestreams are labelled Live). Shorts between 61 seconds and 3 
 | `TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`) | `supabase secrets set ...` | **Yes** |
 | `OAUTH_STATE_SECRET` (`openssl rand -base64 32`) | `supabase secrets set ...` | **Yes** |
 | `APP_URL` (frontend origin, no trailing slash) | `supabase secrets set ...` | No |
+| `CRON_SECRET` (`openssl rand -base64 32`) | `supabase secrets set ...` and `docs/cron.sql` | **Yes** |
+| `SCHEDULED_BATCH`, `KEYWORD_DAILY_LIMIT` (optional tuning) | `supabase secrets set ...` | No |
 
 Never put the secret rows in the frontend or the repo.
 
@@ -67,6 +73,28 @@ Never put the secret rows in the frontend or the repo.
 
 - Local: `npm run dev`.
 - Vercel: import the repo, set the two `VITE_` variables, deploy. `vercel.json` handles SPA routing.
+
+## Assistant, reports, notifications and scheduled jobs (Stage 5)
+
+- Apply `20261220000000_assistant_reports_jobs.sql` and deploy the four new functions (above).
+- **Assistant**: `assistant-chat` recognises the question with rules, loads only the stored data that question needs, and fills answer templates.
+  It makes no external calls and uses no language model. Answers cite their data source and say plainly when data is missing. Limit: 60 questions per user per hour.
+- **Weekly reports** cover the last full Monday-Sunday (UTC). Build one on demand from the Reports page, or let the scheduler do it.
+  Sections without data say so instead of being filled in. Traffic sources use the stored 7-day window ending within 3 days after the report week.
+- **Notifications** appear under the bell for serious health findings, surges, new high-priority recommendations, ready reports and revoked connections. Each has a dedupe key, so an ongoing issue notifies at most once a week.
+- **Scheduled jobs** (optional but recommended): set `CRON_SECRET`, then run `docs/cron.sql` once in the SQL editor (fill in the two placeholders).
+  - `refresh` (hourly): channels not synced in 20 hours get a sync, analytics fetch and intelligence run, oldest first, `SCHEDULED_BATCH` at a time, stopping at once if the YouTube quota is hit.
+  - `weekly` (Mon/Tue, hourly): builds any missing report for last week.
+  - `maintenance` (daily): data retention. Video counters 120 days, analytics and traffic 400 days, assessments and keyword history 365 days, read notifications 90 days, chat messages 180 days.
+- **Account deletion** (Settings): revokes Google access and deletes the account; every table cascades from the user.
+
+## Verify Stage 5
+
+1. **Assistant**: ask "Which video is performing best?" and "Why did my views change?". Answers quote real numbers and name their source. Ask something unrelated: it declines instead of guessing.
+2. **Reports** > *Generate last week's report*: sections without data say so.
+3. **Notifications**: after *Update insights* a bell badge may appear. Clicking an item opens the relevant page.
+4. **Scheduled jobs**: `select * from cron.job;` shows three jobs. After an hour, `select * from cron.job_run_details order by start_time desc limit 5;` shows successful runs, and `last_synced_at` moves forward.
+5. **Settings** > *Delete my account* requires typing DELETE (use a throwaway account to test).
 
 ## Intelligence engine (Stage 4)
 

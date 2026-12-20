@@ -2,6 +2,7 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { decryptSecret, encryptSecret } from './crypto.ts';
 import { HttpError, requireEnv } from './http.ts';
 import { refreshAccessToken, TokenRevokedError } from './google.ts';
+import { sendNotices } from './notify.ts';
 
 /** Returns a valid access token for a channel, refreshing (and re-encrypting) it when near expiry. */
 export async function getAccessToken(admin: SupabaseClient, channelId: string): Promise<string> {
@@ -23,6 +24,8 @@ export async function getAccessToken(admin: SupabaseClient, channelId: string): 
   } catch (e) {
     if (e instanceof TokenRevokedError) {
       await admin.from('youtube_channels').update({ connection_status: 'revoked' }).eq('id', channelId);
+      const { data: ch } = await admin.from('youtube_channels').select('user_id, title').eq('id', channelId).maybeSingle();
+      if (ch) await sendNotices(admin, ch.user_id, channelId, [{ type: 'connection', severity: 'warning', title: 'Reconnect your YouTube channel', body: `Google access for ${ch.title} was revoked or expired, so syncing has stopped.`, dedupeKey: `revoked:${channelId}`, data: { href: '/settings' } }]);
       throw new HttpError(409, 'Google access was revoked. Please reconnect your channel.');
     }
     throw e;

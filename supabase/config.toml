@@ -4,3 +4,7 @@ project_id = "YOUR_SUPABASE_PROJECT_REF"
 # Google redirects the browser here without a Supabase JWT; identity comes from the signed `state`.
 [functions.youtube-oauth-callback]
 verify_jwt = false
+
+# Called by pg_cron with a shared secret header instead of a user JWT (see docs/cron.sql).
+[functions.scheduled-jobs]
+verify_jwt = false

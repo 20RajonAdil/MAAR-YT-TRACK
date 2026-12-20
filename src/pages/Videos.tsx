@@ -1,10 +1,12 @@
 import { Video as VideoIcon } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ConnectYouTubeCard } from '@/components/shared/ConnectYouTubeCard';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useChannels, useVideos } from '@/hooks/useChannels';
@@ -14,7 +16,10 @@ import { formatCount, formatDate } from '@/lib/format';
 export default function Videos() {
   const { data: channels, isLoading: loadingChannels } = useChannels();
   const channel = channels?.[0];
-  const { data: videos, isLoading: loadingVideos, error } = useVideos(channel?.id);
+  const { data: all, isLoading: loadingVideos, error } = useVideos(channel?.id);
+  const [format, setFormat] = useState<'all' | 'long' | 'short'>('all');
+  const videos = useMemo(() => (all ?? []).filter((v) => format === 'all' || v.video_type === format), [all, format]);
+  const typical = (t: 'long' | 'short') => { const xs = (all ?? []).filter((v) => v.video_type === t).map((v) => v.view_count ?? 0).sort((a, b) => a - b); return xs.length ? xs[Math.floor(xs.length / 2)] : null; };
 
   return (
     <AppLayout>
@@ -25,6 +30,12 @@ export default function Videos() {
         {(loadingChannels || loadingVideos) && <Skeleton className="h-48 w-full" />}
         {error && <p role="alert" className="text-sm text-destructive">Could not load videos: {error.message}</p>}
         {!loadingChannels && !channel && <ConnectYouTubeCard />}
+        {channel && all && all.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Format">
+            {(['all', 'long', 'short'] as const).map((f) => <Button key={f} size="sm" variant={format === f ? 'default' : 'outline'} aria-pressed={format === f} onClick={() => setFormat(f)}>{f === 'all' ? 'All' : f === 'long' ? 'Long-form' : 'Shorts'}</Button>)}
+            <span className="text-xs text-muted-foreground ml-2">Typical views: long-form {typical('long') === null ? '—' : formatCount(typical('long'))} · Shorts {typical('short') === null ? '—' : formatCount(typical('short'))} (compared separately because they behave differently)</span>
+          </div>
+        )}
         {channel && videos && videos.length === 0 && (
           <EmptyState icon={VideoIcon} title="No videos synced yet" description="Videos appear here after the first channel sync." />
         )}
