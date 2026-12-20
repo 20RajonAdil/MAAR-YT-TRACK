@@ -18,21 +18,101 @@ You need: Node 18+, a [Supabase](https://supabase.com) project, a Google Cloud p
 2. **Credentials > Create OAuth client ID > Web application**.
    - Authorised redirect URI: `https://<your-project-ref>.supabase.co/auth/v1/callback`
 3. Copy the Client ID and Client Secret into Supabase: Authentication > Providers > **Google** > enable and paste both.
-4. Stage 2 will also enable the **YouTube Data API v3** and **YouTube Analytics API** and add YouTube scopes
-   (these are sensitive scopes that require Google verification before public launch).
+4. YouTube access is configured in section 3 below.
 
-## 3. Environment variables
+## 3. YouTube connection (Stage 2)
+
+Signing in with Google gives identity only. Reading a channel is a separate consent handled by Edge Functions.
+
+1. Google Cloud Console > APIs & Services > Library: enable **YouTube Data API v3** and **YouTube Analytics API**.
+2. OAuth consent screen > Data access (Scopes): add
+   `https://www.googleapis.com/auth/youtube.readonly` and `https://www.googleapis.com/auth/yt-analytics.readonly`.
+3. On the **same OAuth client** as sign-in, add a second authorised redirect URI:
+   `https://<your-project-ref>.supabase.co/functions/v1/youtube-oauth-callback`
+4. Set the Edge Function secrets (see the table below) and deploy:
+   ```sh
+   npx supabase functions deploy youtube-connect-start
+   npx supabase functions deploy youtube-oauth-callback --no-verify-jwt
+   npx supabase functions deploy youtube-sync
+   npx supabase functions deploy youtube-disconnect
+   npx supabase functions deploy analytics-sync
+   npx supabase functions deploy keyword-research
+   npx supabase functions deploy video-analysis
+   npx supabase functions deploy intelligence-run
+   ```
+5. While the app is in **Testing** mode, only listed test users can connect, and Google expires refresh tokens after 7 days.
+   Both scopes are *sensitive*: to let the public connect, submit the app for Google verification (privacy policy URL,
+   scope justification, demo video). Plan for this early.
+
+Quota: the Data API default is 10,000 units/day. A sync costs roughly `1 + pages + ceil(videos/50)` units
+(about 45 for a 1,000-video channel). Syncs are throttled to one per channel per 10 minutes.
+
+Known limitation: the official API has no "is a Short" flag, so videos of 60 seconds or less are labelled Short and longer
+ones Long-form (livestreams are labelled Live). Shorts between 61 seconds and 3 minutes are therefore labelled Long-form.
+
+## 4. Environment variables
 
 | Variable | Where it goes | Secret? |
 |----------|---------------|---------|
 | `VITE_SUPABASE_URL` | `.env.local` and Vercel project env | No |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | `.env.local` and Vercel project env | No (public key) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `TOKEN_ENCRYPTION_KEY` (Stage 2) | `supabase secrets set ...` (Edge Functions) | **Yes. Never in the frontend or the repo** |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | `supabase secrets set ...` | **Yes** |
+| `TOKEN_ENCRYPTION_KEY` (`openssl rand -base64 32`) | `supabase secrets set ...` | **Yes** |
+| `OAUTH_STATE_SECRET` (`openssl rand -base64 32`) | `supabase secrets set ...` | **Yes** |
+| `APP_URL` (frontend origin, no trailing slash) | `supabase secrets set ...` | No |
 
-## 4. Run and deploy
+Never put the secret rows in the frontend or the repo.
+
+## 5. Run and deploy
 
 - Local: `npm run dev`.
 - Vercel: import the repo, set the two `VITE_` variables, deploy. `vercel.json` handles SPA routing.
+
+## Intelligence engine (Stage 4)
+
+- Apply `20261219000000_intelligence.sql` and deploy the three new functions (above). No new secrets are required.
+- Optional secret `KEYWORD_DAILY_LIMIT` (default 5): new keyword searches per user per day. Each costs about 102 units of your shared 10,000/day YouTube quota
+  (`search.list` is 100 units). Repeating a seed within 24 hours is served from the database.
+- Trend detection needs stored view counters: sync the channel on several different days (the app records one counter snapshot per video per day).
+- How every score and threshold works: see [INTELLIGENCE.md](INTELLIGENCE.md).
+
+## Verify Stage 4
+
+1. Open any video: **Content analysis** > *Analyse this video*. You get a 0-100 score, the topics it detected and specific, explained suggestions. Add a note about what the video contains and re-analyse.
+2. **Keywords**: research a topic from your niche. Candidates show a score, a confidence label and "Show the working". A second search of the same seed within 24 hours uses no quota.
+3. **Recommendations** > *Update insights*: a prioritised list appears. Mark one done; after 14 days of stored history the outcome is measured.
+4. **Upload Times**: with fewer than 15 videos of a format it says so rather than guessing.
+5. **Video Health**: with little history it lists the checks that could not run yet instead of inventing problems.
+
+## Analytics (Stage 3)
+
+- Apply the new migration (`supabase db push`, or run `20261218120000_analytics_cache_keys.sql` in the SQL editor) and deploy `analytics-sync` (see above).
+- Reports come from the YouTube Analytics API using the `yt-analytics.readonly` scope granted at connection time.
+- **Caching and quota:** each report is stored in Postgres. Recent data is re-fetched at most every 6 hours; data from a period that
+  has fully settled (4+ days old when fetched) is never fetched again. Opening the Analytics page the second time costs no API calls.
+  A first visit makes about 6 report calls for the channel and 3 for a single video.
+- **Reporting windows** end *yesterday (UTC)*. YouTube analytics lag by 1-2 days and recent days can be revised, and the app says so.
+- **Not available:** impressions and click-through rate are not exposed by the YouTube Analytics API v2 reports used here, so they are
+  not shown (and never estimated). Audience retention curves are also not included yet.
+- "Notable changes" are deterministic rules, not guesses: a *surge* is a day with at least 2x the trailing 14-day mean, at least mean + 3 standard
+  deviations, and at least 20 views. Percentage changes on small numbers are flagged "low volume".
+
+## Verify Stage 3
+
+1. Open **Analytics**: after a few seconds you see KPIs with change vs the previous period, a chart with a dashed previous-period line, traffic sources, countries and devices.
+2. Switch 7 / 28 / 90 days. Reload the page: it loads instantly (served from the database, no new API calls).
+3. In Supabase, `analytics_snapshots` and `traffic_source_reports` contain your rows, and `fetched_at` does not change on reload within 6 hours.
+4. Open any video from **My Videos**: the detail page shows its own history and traffic sources.
+5. Dashboard shows a "Last 28 days" summary.
+
+## Verify Stage 2
+
+1. Settings > **Connect YouTube**, approve both permissions on Google's screen.
+2. You return to Settings; videos import automatically. My Videos shows thumbnails, types and view counts.
+3. Dashboard shows subscribers, views and video count. **Sync now** twice in a row: the second reports it is throttled.
+4. In the table editor, `youtube_oauth_tokens` values start with `v1.` (encrypted); no plaintext token appears anywhere.
+5. Untick the analytics permission on the consent screen and reconnect: the channel shows "No analytics access".
+6. **Disconnect**: the channel and its videos disappear and the app disappears from myaccount.google.com/permissions.
 
 ## Verify Stage 1
 

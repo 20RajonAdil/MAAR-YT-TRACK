@@ -1,4 +1,5 @@
 import { Video as VideoIcon } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -7,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useChannels, useVideos } from '@/hooks/useChannels';
+import { SyncButton } from '@/components/shared/SyncButton';
 import { formatCount, formatDate } from '@/lib/format';
 
 export default function Videos() {
@@ -17,7 +19,9 @@ export default function Videos() {
   return (
     <AppLayout>
       <div className="space-y-6 max-w-6xl">
-        <PageHeader title="My Videos" description="Long-form videos and Shorts from your connected channel" />
+        <PageHeader title="My Videos" description="Long-form videos and Shorts from your connected channel">
+          {channel && <div><SyncButton channelId={channel.id} /></div>}
+        </PageHeader>
         {(loadingChannels || loadingVideos) && <Skeleton className="h-48 w-full" />}
         {error && <p role="alert" className="text-sm text-destructive">Could not load videos: {error.message}</p>}
         {!loadingChannels && !channel && <ConnectYouTubeCard />}
@@ -27,7 +31,7 @@ export default function Videos() {
         {videos && videos.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {videos.map((v) => (
-              <Card key={v.id} className="overflow-hidden">
+              <Link key={v.id} to={`/videos/${v.id}`} className="block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Card className="overflow-hidden h-full hover:border-primary/50 transition-colors">
                 {v.thumbnail_url && <img src={v.thumbnail_url} alt="" loading="lazy" className="aspect-video w-full object-cover" />}
                 <CardContent className="p-4 space-y-2">
                   <p className="font-medium text-foreground line-clamp-2">{v.title}</p>
@@ -37,7 +41,7 @@ export default function Videos() {
                     <span className="ml-auto">{formatCount(v.view_count)} views</span>
                   </div>
                 </CardContent>
-              </Card>
+              </Card></Link>
             ))}
           </div>
         )}
