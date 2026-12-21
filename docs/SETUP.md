@@ -76,7 +76,7 @@ Never put the secret rows in the frontend or the repo.
 
 ## Assistant, reports, notifications and scheduled jobs (Stage 5)
 
-- Apply `20261220000000_assistant_reports_jobs.sql` and deploy the four new functions (above).
+- Apply `20261221232109_assistant_reports_jobs.sql` and deploy the four new functions (above).
 - **Assistant**: `assistant-chat` recognises the question with rules, loads only the stored data that question needs, and fills answer templates.
   It makes no external calls and uses no language model. Answers cite their data source and say plainly when data is missing. Limit: 60 questions per user per hour.
 - **Weekly reports** cover the last full Monday-Sunday (UTC). Build one on demand from the Reports page, or let the scheduler do it.
@@ -98,7 +98,7 @@ Never put the secret rows in the frontend or the repo.
 
 ## Intelligence engine (Stage 4)
 
-- Apply `20261219000000_intelligence.sql` and deploy the three new functions (above). No new secrets are required.
+- Apply `20261221232101_intelligence.sql` and deploy the three new functions (above). No new secrets are required.
 - Optional secret `KEYWORD_DAILY_LIMIT` (default 5): new keyword searches per user per day. Each costs about 102 units of your shared 10,000/day YouTube quota
   (`search.list` is 100 units). Repeating a seed within 24 hours is served from the database.
 - Trend detection needs stored view counters: sync the channel on several different days (the app records one counter snapshot per video per day).
@@ -114,7 +114,7 @@ Never put the secret rows in the frontend or the repo.
 
 ## Analytics (Stage 3)
 
-- Apply the new migration (`supabase db push`, or run `20261218120000_analytics_cache_keys.sql` in the SQL editor) and deploy `analytics-sync` (see above).
+- Apply the new migration (`supabase db push`, or run `20261221232052_analytics_cache_keys.sql` in the SQL editor) and deploy `analytics-sync` (see above).
 - Reports come from the YouTube Analytics API using the `yt-analytics.readonly` scope granted at connection time.
 - **Caching and quota:** each report is stored in Postgres. Recent data is re-fetched at most every 6 hours; data from a period that
   has fully settled (4+ days old when fetched) is never fetched again. Opening the Analytics page the second time costs no API calls.
