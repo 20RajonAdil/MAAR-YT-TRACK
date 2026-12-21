@@ -6,7 +6,7 @@ You need: Node 18+, a [Supabase](https://supabase.com) project, a Google Cloud p
 
 1. Create a project. Note the **Project URL** and the **anon / publishable key** (Project Settings > API).
 2. Apply the schema, either way:
-   - SQL editor: paste `supabase/migrations/20261218000000_init_schema.sql` and run it, or
+   - SQL editor: paste every file in `supabase/migrations/` in filename order, or
    - CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.
 3. Authentication > URL Configuration:
    - **Site URL**: your deployed URL (or `http://localhost:8080` for local development).
@@ -114,7 +114,7 @@ Never put the secret rows in the frontend or the repo.
 
 ## Analytics (Stage 3)
 
-- Apply the new migration (`supabase db push`, or run `20261221232052_analytics_cache_keys.sql` in the SQL editor) and deploy `analytics-sync` (see above).
+- Apply the new migration (`supabase db push`) and deploy `analytics-sync` (see above).
 - Reports come from the YouTube Analytics API using the `yt-analytics.readonly` scope granted at connection time.
 - **Caching and quota:** each report is stored in Postgres. Recent data is re-fetched at most every 6 hours; data from a period that
   has fully settled (4+ days old when fetched) is never fetched again. Opening the Analytics page the second time costs no API calls.
